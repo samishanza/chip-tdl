@@ -1,6 +1,6 @@
 # Round 3 pre-registration: does any target here have a higher-order cause the baseline cannot be given?
 
-**Status:** DRAFT for the user's review (Phase 0), 2026-11-27. Nothing below runs before it is approved and committed.
+**Status:** APPROVED by the user 2026-11-27 (Track A first). Committed before any round-3 run.
 Later changes go under *Amendments*, dated; nothing above them is edited after approval.
 
 ## Framing
@@ -107,4 +107,4 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 
 ## Amendments
 
-(none yet)
+- 2026-11-27: the user upgraded to GitHub Pro (3,000 Actions minutes a month). Track B flow runs use Actions within that quota; anything beyond it is asked first.
