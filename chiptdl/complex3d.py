@@ -21,11 +21,24 @@ from chiptdl.layout import Layout, TechLayer
 
 LAYERS = ("met1", "met2", "met3", "met4")
 VOX_F = ("met1", "met2", "met3", "met4", "horizontal", "log_tracks", "blocked", "dir_demand_over_cap",
-         "util", "pin_density", "rudy", "edge_dist", "macro_frac")
+         "util", "pin_density", "rudy", "edge_dist", "macro_frac", "x_mm", "y_mm", "x_frac", "y_frac", "log_nets")
 LABELS3D = tuple(f"wl_{l}_um" for l in LAYERS) + ("vias",)
 
 
-def add3d(g: dict, L: Layout, special: list, tech: dict[str, TechLayer]) -> dict:
+def macro_obs_rects(L: Layout, macros: dict) -> list:
+    """Macro (LEF CLASS BLOCK) footprints as obstruction rectangles on each layer the macro's LEF OBS names."""
+    out = []
+    for name, (x, y), o in zip(L.comp_macro, L.comp_xy, L.comp_orient):
+        m = macros.get(name)
+        if m is None or not m.cls.startswith("BLOCK"):
+            continue
+        w, h = (m.h, m.w) if o in ("E", "W", "FE", "FW") else (m.w, m.h)
+        out += [(layer, x, y, x + w, y + h) for layer in m.obs_layers]
+    return out
+
+
+def add3d(g: dict, L: Layout, special: list, tech: dict[str, TechLayer], macros: dict | None = None) -> dict:
+    special = list(special) + (macro_obs_rects(L, macros) if macros else [])
     nx, ny = g["grid"]
     x0, y0, _, _ = g["die"]
     T, K = nx * ny, len(LAYERS)
@@ -55,7 +68,7 @@ def add3d(g: dict, L: Layout, special: list, tech: dict[str, TechLayer]) -> dict
         one = np.zeros((T, K))
         one[:, k] = 1
         feats.append(np.column_stack([one, np.full(T, float(horiz[k])), np.log1p(tracks[k]), blocked[k],
-                                      ratio_h if horiz[k] else ratio_v, tx[:, [0, 1, 2, 5, 6]]]))
+                                      ratio_h if horiz[k] else ratio_v, tx[:, [0, 1, 2, 5, 6, 7, 8, 9, 10, 11]]]))
     vox_x = np.concatenate(feats).astype(np.float32)  # voxel index = k * T + tile
 
     A2 = g["A2"].tocsr()

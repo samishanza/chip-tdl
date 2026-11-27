@@ -22,6 +22,7 @@ class Macro:
     w: float
     h: float
     pins: dict[str, tuple[float, float]] = field(default_factory=dict)  # signal pin -> centre (um, cell frame)
+    obs_layers: set = field(default_factory=set)  # routing layers obstructed inside the macro (LEF OBS)
 
 
 def read_lef(*paths: str | Path) -> dict[str, Macro]:
@@ -33,7 +34,7 @@ def read_lef(*paths: str | Path) -> dict[str, Macro]:
         m = pin = None
         use = "SIGNAL"
         rects: list[tuple[float, float, float]] = []
-        in_port = done_port = False
+        in_port = done_port = in_obs = False
         for raw in text.splitlines():
             f = raw.split()
             if not f:
@@ -43,8 +44,16 @@ def read_lef(*paths: str | Path) -> dict[str, Macro]:
                 if k == "MACRO" and len(f) > 1:
                     m = Macro(f[1], "", 0.0, 0.0)
                 continue
+            if in_obs:
+                if k == "LAYER" and len(f) > 1:
+                    m.obs_layers.add(f[1].rstrip(";"))
+                elif k == "END" and len(f) == 1:
+                    in_obs = False
+                continue
             if pin is None:
-                if k == "CLASS" and not m.cls:
+                if k == "OBS":
+                    in_obs = True
+                elif k == "CLASS" and not m.cls:
                     m.cls = " ".join(f[1:]).rstrip(";").strip()
                 elif k == "SIZE" and len(f) >= 4:
                     m.w, m.h = float(f[1]), float(f[3])

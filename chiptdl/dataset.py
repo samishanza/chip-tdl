@@ -22,6 +22,16 @@ TLEF = ROOT / "external/die-studio/backend/pdk/sky130hd/sky130_fd_sc_hd.tlef"
 LEF = ROOT / "external/die-studio/backend/pdk/sky130hd/sky130_fd_sc_hd_merged.lef.gz"
 
 
+def macro_lefs() -> list[Path]:
+    """Design macro abstracts (e.g. the CIM block): Die Studio's designs/*/macro/*.lef, newest copy first."""
+    seen, out = set(), []
+    for base in (Path.home() / "die-studio/designs", ROOT / "external/die-studio/designs"):
+        for p in sorted(base.glob("*/macro/*.lef")):
+            if p.name not in seen:
+                seen.add(p.name), out.append(p)
+    return out
+
+
 def find_runs(base: Path) -> list[dict]:
     runs = []
     for r in sorted(base.iterdir()):
@@ -52,8 +62,9 @@ def _one(r: dict) -> dict:
         return {**r, **json.loads((OUT / f"{r['run']}.json").read_text())}
     t0 = time.time()
     L = read_def(r["def"])
-    g = build(L, read_spef(r["spef"]), read_lef(LEF))
-    g = add3d(g, L, read_special_rects(r["def"]), read_tech_lef(TLEF))
+    macros = read_lef(LEF, *macro_lefs())
+    g = build(L, read_spef(r["spef"]), macros)
+    g = add3d(g, L, read_special_rects(r["def"]), read_tech_lef(TLEF), macros)
     with open(out, "wb") as fh:
         pickle.dump(g, fh, protocol=5)
     meta = {"voxels": int(g["vox_x"].shape[0]), "cells": int(g["cell_x"].shape[0]), "nets": int(g["net_x"].shape[0]), "tiles": int(g["tile_x"].shape[0]),

@@ -10,3 +10,4 @@
 | OpenROAD / OpenROAD-flow-scripts outputs (DEF, SPEF) | BSD-3-Clause tools; outputs are the user's own runs | labels |
 | Die Studio (`~/die-studio`) | same author, all rights reserved | cloned read-only for its runs |
 | TopoModelX | MIT | Read for layer design (combinatorial-complex message passing); no code copied |
+| scikit-learn | BSD-3-Clause | gradient-boosted tree baseline (HistGradientBoostingRegressor), round 3 |

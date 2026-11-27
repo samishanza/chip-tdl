@@ -45,6 +45,11 @@ def _sums_r2(pred, y):
             "vias_mape_pct": (ve, vm.astype(float))}
 
 
+def _sums_ctrl(pred, y):
+    e = np.abs(pred[:, 0] - y[:, 0])
+    return {"mae_x100": (e, np.ones_like(e))}
+
+
 def load(tag):
     d = ROOT / "data/preds" / tag
     truth = dict(np.load(d / "truth_s0.npz"))
@@ -59,11 +64,11 @@ def load(tag):
 
 def run(tag, gaps, draws=2000, seed=0):
     idx = json.loads((ROOT / "data/index.json").read_text())["runs"]
-    from chiptdl.train import splits
+    from chiptdl.protocol import splits
 
     sp_ = splits(idx)
     truth, models = load(tag)
-    sums = _sums_r1 if tag.startswith("r1") else _sums_r2
+    sums = (_sums_ctrl if tag.startswith("r3_c") else _sums_r1 if tag.startswith(("r1", "r3_r1")) else _sums_r2)
     sets = sorted({sp_[k][1] for k in truth})
     rng = np.random.default_rng(seed)
     out = {"tag": tag, "draws": draws, "sets": {}}
@@ -84,8 +89,9 @@ def run(tag, gaps, draws=2000, seed=0):
                         else:
                             st[name][0].extend(num), st[name][1].extend(den)
                 per[kind].append({n: (np.asarray(a), np.asarray(b)) for n, (a, b) in st.items()})
-        n_units = len(next(iter(per["physics"][0].values()))[0])
-        metrics = list(per["physics"][0])
+        ref = next(iter(per))
+        n_units = len(next(iter(per[ref][0].values()))[0])
+        metrics = list(per[ref][0])
         res = {"unit": unit, "units": n_units, "models": {}, "gaps": {}}
         draws_u = [rng.integers(0, n_units, n_units) for _ in range(draws)]
         draws_s = {kind: [rng.integers(0, len(per[kind]), len(per[kind])) for _ in range(draws)] for kind in per}

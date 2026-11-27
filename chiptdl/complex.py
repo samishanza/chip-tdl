@@ -24,7 +24,8 @@ TILE = 10.0  # um; SKY130 routing GCells in OpenROAD are about 15 met1 tracks (~
 CELL_F = ("log_width", "log_pins", "sequential", "buffer", "macro", "drive", "tile_util", "tile_pins")
 NET_F = ("log_degree", "log_hpwl", "log_rmst", "log_w", "log_h", "aspect", "io", "clock", "rudy_mean",
          "rudy_max", "util_mean", "pins_in_box", "driver_drive", "log_rmst_over_hpwl")
-TILE_F = ("util", "pin_density", "rudy", "rudy_h", "rudy_v", "edge_dist", "macro_frac")
+TILE_F = ("util", "pin_density", "rudy", "rudy_h", "rudy_v", "edge_dist", "macro_frac",
+          "x_mm", "y_mm", "x_frac", "y_frac", "log_nets")  # round 3: absolute coordinates (cover-breaking), net count
 LABELS = ("wl_um", "c_total_ff", "c_coupling_ff", "r_ohm")
 
 
@@ -157,7 +158,10 @@ def build(L: Layout, P: Parasitics, macros: dict[str, Macro]) -> dict:
 
     ti, tj = np.divmod(np.arange(T), ny)
     edge = np.minimum.reduce([ti, nx - 1 - ti, tj, ny - 1 - tj]) / max(min(nx, ny) / 2, 1)
-    tile_x = np.stack([util, pin_den, rudy, rudy_h, rudy_v, edge, macro_frac], 1)
+    cx_t, cy_t = x0 + (ti + 0.5) * TILE, y0 + (tj + 0.5) * TILE
+    tile_nets = np.bincount(c_.astype(int), minlength=T) if N else np.zeros(T)
+    tile_x = np.stack([util, pin_den, rudy, rudy_h, rudy_v, edge, macro_frac, cx_t / 1000, cy_t / 1000,
+                       (ti + 0.5) / nx, (tj + 0.5) / ny, np.log1p(tile_nets)], 1)
 
     # cell features
     cm = [L.comp_macro[c] for c in used]
