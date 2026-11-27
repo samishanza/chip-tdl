@@ -1,0 +1,81 @@
+"""Build one complex per Die Studio run (data/complexes/<run>.pkl) and an index (data/index.json).
+
+    .venv/bin/python -m chiptdl.dataset [--runs ~/die-studio/runs/github] [--workers 3]
+
+Each run must have orfs/results/.../6_final.def and 6_final.spef. Evidence kept per run: Die Studio run id, design,
+settings, the DEF/SPEF paths and sizes, and the Die Studio commit the parsers were checked against.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "data" / "complexes"
+LEF = ROOT / "external/die-studio/backend/pdk/sky130hd/sky130_fd_sc_hd_merged.lef.gz"
+
+
+def find_runs(base: Path) -> list[dict]:
+    runs = []
+    for r in sorted(base.iterdir()):
+        defs = list(r.glob("*/orfs/results/*/*/base/6_final.def"))
+        if not defs:
+            continue
+        d = defs[0]
+        s = d.with_suffix(".spef")
+        if not s.exists():
+            continue
+        man = json.loads(next(r.glob("*/manifest.json")).read_text())
+        des = man.get("design")
+        des = des.get("name") if isinstance(des, dict) else des
+        par = man.get("parameters") or {}
+        runs.append({"run": r.name, "design": des or d.parts[-3], "def": str(d), "spef": str(s),
+                     "settings": par.get("settings") or {"CLOCK_PERIOD": par.get("clock_period_ns")},
+                     "def_mb": round(d.stat().st_size / 1e6, 1), "spef_mb": round(s.stat().st_size / 1e6, 1)})
+    return runs
+
+
+def _one(r: dict) -> dict:
+    from chiptdl.complex import build
+    from chiptdl.layout import read_def, read_lef, read_spef
+
+    out = OUT / f"{r['run']}.pkl"
+    if out.exists():
+        return {**r, **json.loads((OUT / f"{r['run']}.json").read_text())}
+    t0 = time.time()
+    g = build(read_def(r["def"]), read_spef(r["spef"]), read_lef(LEF))
+    with open(out, "wb") as fh:
+        pickle.dump(g, fh, protocol=5)
+    meta = {"cells": int(g["cell_x"].shape[0]), "nets": int(g["net_x"].shape[0]), "tiles": int(g["tile_x"].shape[0]),
+            "build_s": round(time.time() - t0, 1)}
+    (OUT / f"{r['run']}.json").write_text(json.dumps(meta))
+    return {**r, **meta}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--runs", default=str(Path.home() / "die-studio/runs/github"))
+    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--only", default="")
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    runs = find_runs(Path(a.runs))
+    if a.only:
+        runs = [r for r in runs if r["design"] in a.only.split(",") or r["run"] in a.only.split(",")]
+    runs.sort(key=lambda r: r["def_mb"])
+    with ProcessPoolExecutor(a.workers) as ex:
+        done = []
+        for m in ex.map(_one, runs):
+            done.append(m)
+            print(m["run"], m["design"], m["nets"], "nets", m["tiles"], "tiles", m["build_s"], "s", flush=True)
+    (ROOT / "data/index.json").write_text(json.dumps({"die_studio_commit": "d9379e2", "runs": done}, indent=1))
+
+
+if __name__ == "__main__":
+    main()

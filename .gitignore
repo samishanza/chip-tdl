@@ -1,0 +1,9 @@
+.venv/
+external/
+data/
+__pycache__/
+*.pyc
+*.npz
+*.pt
+.env
+.DS_Store
