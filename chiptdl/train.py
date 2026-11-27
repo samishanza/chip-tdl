@@ -106,6 +106,13 @@ def metrics(pred, y):
     return out
 
 
+def save_preds(tag, kind, seed, preds: dict):
+    """Per-net predictions on every test layout (data/preds/<tag>/<kind>_s<seed>.npz), for bootstrap intervals."""
+    d = ROOT / "data/preds" / tag
+    d.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(d / f"{kind}_s{seed}.npz", **preds)
+
+
 def predict(model, t, norm):
     with torch.no_grad():
         r = model(t).numpy() * norm["r"][1] + norm["r"][0]
@@ -143,6 +150,8 @@ def run(epochs, seeds, models, lr=2e-3, threads=3):
                                   np.concatenate([Tt[k]["y"] for k in G if sp_[k][1] == s])) for s in sets},
            "models": {}}
     print(json.dumps(res["physics"], indent=0)[:1500], flush=True)
+    save_preds(f"r1{TAG}", "physics", 0, {k: Tt[k]["base"] for k in G if sp_[k][0] == "test"})
+    save_preds(f"r1{TAG}", "truth", 0, {k: Tt[k]["y"] for k in G if sp_[k][0] == "test"})
     states = {}
     va = [k for k in G if sp_[k][0] == "val"]
     for kind in models:
@@ -171,6 +180,7 @@ def run(epochs, seeds, models, lr=2e-3, threads=3):
             m.load_state_dict(best_state)
             m.eval()
             test = {s: evaluate(m, [k for k in G if sp_[k][1] == s]) for s in sets}
+            save_preds(f"r1{TAG}", kind, seed, {k: predict(m, Tt[k], norm) for k in G if sp_[k][0] == "test"})
             runs.append({"seed": seed, "val_loss": round(best, 5), "params": n_params(m), "hidden": m.en[0].out_features,
                          "train_s": round(time.time() - t0, 1), "test": test})
             print(kind, seed, n_params(m), round(best, 4),

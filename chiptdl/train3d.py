@@ -165,6 +165,8 @@ def run(epochs, seeds, models, lr=2e-3, threads=3):
            "test_sets": {s: {"layouts": len(keys[s]), "nets": int(sum(len(G[k]["y3"]) for k in keys[s]))} for s in sets},
            "models": {}}
     print({s: (res["physics"][s]["layer_err_pct"], res["physics"][s]["upper_f1"]) for s in sets}, flush=True)
+    T2.save_preds(f"r2_{HEAD}", "physics", 0, {k: Tt[k]["base"] for k in G if sp_[k][0] == "test"})
+    T2.save_preds(f"r2_{HEAD}", "truth", 0, {k: Tt[k]["y"] for k in G if sp_[k][0] == "test"})
     states = {}
     for kind in models:
         runs = []
@@ -193,6 +195,7 @@ def run(epochs, seeds, models, lr=2e-3, threads=3):
             m.eval()
             test = {s: metrics(cat(keys[s], lambda k: predict(m, Tt[k], norm)), cat(keys[s], lambda k: Tt[k]["y"]))
                     for s in sets}
+            T2.save_preds(f"r2_{HEAD}", kind, seed, {k: predict(m, Tt[k], norm) for k in G if sp_[k][0] == "test"})
             runs.append({"seed": seed, "val_loss": round(best, 5), "params": n_params(m), "train_s": round(time.time() - t0, 1),
                          "test": test})
             print(kind, seed, n_params(m), round(best, 4), {s: (test[s]["layer_err_pct"], test[s]["upper_f1"]) for s in sets},
