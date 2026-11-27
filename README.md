@@ -11,5 +11,5 @@ git clone ~/die-studio external/die-studio        # read-only: LEF and parser cr
 .venv/bin/python -m pytest -q
 ```
 
-First results: [docs/research/2026-11-27-net-parasitics-first-results.md](docs/research/2026-11-27-net-parasitics-first-results.md).
+Results: [net parasitics](docs/research/2026-11-27-net-parasitics-first-results.md), [3D per-layer routing](docs/research/2026-11-27-per-layer-3d.md).
 Rules: [CLAUDE.md](CLAUDE.md).

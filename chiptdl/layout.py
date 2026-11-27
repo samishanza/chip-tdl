@@ -276,3 +276,73 @@ def read_spef(path: str | Path) -> Parasitics:
                 if len(p) >= 4:
                     rr[cur] += float(p[3]) * ru
     return Parasitics(tc, cc, rr)
+
+
+@dataclass
+class TechLayer:
+    name: str
+    direction: str  # HORIZONTAL | VERTICAL
+    pitch: float  # um, in the preferred direction's perpendicular
+    width: float
+
+
+def read_tech_lef(path: str | Path) -> dict[str, TechLayer]:
+    """ROUTING layers of a technology LEF: preferred direction, pitch (first value), default width."""
+    text = Path(path).read_text()
+    out, cur = {}, None
+    for raw in text.splitlines():
+        f = raw.split()
+        if not f:
+            continue
+        if f[0] == "LAYER" and len(f) == 2:
+            cur = {"name": f[1]}
+        elif cur is not None and f[0] == "TYPE":
+            cur["type"] = f[1]
+        elif cur is not None and f[0] == "DIRECTION":
+            cur["direction"] = f[1]
+        elif cur is not None and f[0] == "PITCH":
+            cur["pitch"] = float(f[1])
+        elif cur is not None and f[0] == "WIDTH" and "width" not in cur:
+            cur["width"] = float(f[1])
+        elif cur is not None and f[0] == "END" and len(f) == 2 and f[1] == cur["name"]:
+            if cur.get("type") == "ROUTING":
+                out[cur["name"]] = TechLayer(cur["name"], cur.get("direction", ""), cur.get("pitch", 0.0),
+                                             cur.get("width", 0.0))
+            cur = None
+    return out
+
+
+def read_special_rects(path: str | Path) -> list[tuple[str, float, float, float, float]]:
+    """SPECIALNETS wires (power stripes and follow-pin rails) as rectangles (layer, x1, y1, x2, y2) in um.
+    A wire `layer width ( x y ) ( x2 y2 )` covers the segment widened by width/2; zero-width entries (via stacks)
+    are skipped."""
+    path = Path(path)
+    opener = gzip.open if path.suffix == ".gz" else open
+    out, inside, dbu = [], False, 1000
+    with opener(path, "rt") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if line.startswith("UNITS DISTANCE MICRONS"):
+                dbu = int(line.split()[3])
+            elif line.startswith("SPECIALNETS "):
+                inside = True
+            elif line.startswith("END SPECIALNETS"):
+                break
+            elif inside:
+                m = re.search(r"(?:ROUTED|NEW)\s+(\w+)\s+(\d+)\s+(?:\+ SHAPE \w+\s+)?(.*)", line)
+                if not m or int(m.group(2)) == 0:
+                    continue
+                layer, w = m.group(1), int(m.group(2)) / dbu
+                pts = _PT.findall(m.group(3))
+                prev = None
+                for xs, ys in pts:
+                    if prev is None:
+                        prev = (float(xs), float(ys))
+                        continue
+                    x = prev[0] if xs == "*" else float(xs)
+                    y = prev[1] if ys == "*" else float(ys)
+                    xa, xb = sorted((prev[0] / dbu, x / dbu))
+                    ya, yb = sorted((prev[1] / dbu, y / dbu))
+                    out.append((layer, xa - w / 2, ya - w / 2, xb + w / 2, yb + w / 2))
+                    prev = (x, y)
+    return out

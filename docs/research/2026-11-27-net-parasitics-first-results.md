@@ -125,8 +125,7 @@ same generator as ws4x4; 28k and 120k nets) and cim16x4 (a compute-in-memory mac
 
 ## Not tested yet
 
-- 3D: per-layer wire length (`Layout.net_wl_layer` is already parsed) with tiles stacked by metal layer as 3-cells, and
-  true 3D (stacked-die) designs. Die Studio's `fold3d.py` is geometry only; no 3D-routed runs exist yet.
+- 3D per-layer routing: done, see [2026-11-27-per-layer-3d.md](2026-11-27-per-layer-3d.md). True stacked-die designs remain untested.
 - More distinct designs for training (only five non-mac8 designs exist); timing (slack) labels from OpenSTA.
 
 ## Commands

@@ -190,4 +190,4 @@ def build(L: Layout, P: Parasitics, macros: dict[str, Macro]) -> dict:
                   [P.res[n] for n in names]], 1) if N else np.zeros((0, 4))
     return {"cell_x": cell_x.astype(np.float32), "net_x": net_x.astype(np.float32), "tile_x": tile_x.astype(np.float32),
             "B01": B01, "B12": B12, "A2": A2, "y": y.astype(np.float64), "hpwl": hpwl, "rmst": rm, "degree": deg,
-            "net_names": names, "grid": (nx, ny), "die": L.die}
+            "net_names": names, "grid": (nx, ny), "die": L.die, "keep": np.array(keep, int)}

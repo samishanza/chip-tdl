@@ -18,6 +18,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "complexes"
+TLEF = ROOT / "external/die-studio/backend/pdk/sky130hd/sky130_fd_sc_hd.tlef"
 LEF = ROOT / "external/die-studio/backend/pdk/sky130hd/sky130_fd_sc_hd_merged.lef.gz"
 
 
@@ -43,16 +44,19 @@ def find_runs(base: Path) -> list[dict]:
 
 def _one(r: dict) -> dict:
     from chiptdl.complex import build
-    from chiptdl.layout import read_def, read_lef, read_spef
+    from chiptdl.complex3d import add3d
+    from chiptdl.layout import read_def, read_lef, read_special_rects, read_spef, read_tech_lef
 
     out = OUT / f"{r['run']}.pkl"
     if out.exists():
         return {**r, **json.loads((OUT / f"{r['run']}.json").read_text())}
     t0 = time.time()
-    g = build(read_def(r["def"]), read_spef(r["spef"]), read_lef(LEF))
+    L = read_def(r["def"])
+    g = build(L, read_spef(r["spef"]), read_lef(LEF))
+    g = add3d(g, L, read_special_rects(r["def"]), read_tech_lef(TLEF))
     with open(out, "wb") as fh:
         pickle.dump(g, fh, protocol=5)
-    meta = {"cells": int(g["cell_x"].shape[0]), "nets": int(g["net_x"].shape[0]), "tiles": int(g["tile_x"].shape[0]),
+    meta = {"voxels": int(g["vox_x"].shape[0]), "cells": int(g["cell_x"].shape[0]), "nets": int(g["net_x"].shape[0]), "tiles": int(g["tile_x"].shape[0]),
             "build_s": round(time.time() - t0, 1)}
     (OUT / f"{r['run']}.json").write_text(json.dumps(meta))
     return {**r, **meta}
