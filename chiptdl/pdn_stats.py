@@ -22,6 +22,10 @@ from chiptdl import pdn
 
 ROOT = Path(__file__).resolve().parents[1]
 TAG = ROOT / "data/preds/p_main"
+OUTF = ROOT / "data/ci_p_main.json"
+PAIRS = (("cell", "node_pe"), ("cell", "node"), ("cell", "cell_scr"), ("node_pe", "node"))
+PAIRS_P2 = PAIRS + (("cell", "strap_base"), ("node", "strap_base"), ("cell", "zero"), ("node", "zero"),
+                    ("strap_base", "zero"))
 CX = ROOT / "data/pdn_cx"
 BLOCK = 20.0
 F1 = ("cur_top10_f1", "hot_top10_f1")
@@ -111,7 +115,7 @@ def run(draws=1000, seed=0):
                     bs = [stat(kind, name, du[i], ds[i] % len(per[kind])) for i in range(draws)]
                     res["models"][kind][name] = [round(pt, 4), round(float(np.percentile(bs, 2.5)), 4),
                                                  round(float(np.percentile(bs, 97.5)), 4)]
-            for a, b in (("cell", "node_pe"), ("cell", "node"), ("cell", "cell_scr"), ("node_pe", "node")):
+            for a, b in PAIRS:
                 if a not in per or b not in per:
                     continue
                 g = res["gaps"][f"{a}-{b}"] = {}
@@ -142,14 +146,18 @@ def run(draws=1000, seed=0):
     out["P-H2"] = ph2
     for v in out["sets"].values():
         v.pop("_boot")
-    (ROOT / "data/ci_p_main.json").write_text(json.dumps(out, indent=1))
+    OUTF.write_text(json.dumps(out, indent=1))
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--draws", type=int, default=1000)
+    ap.add_argument("--track", choices=["p", "p2"], default="p")
     a = ap.parse_args()
+    global TAG, OUTF, PAIRS
+    if a.track == "p2":
+        TAG, OUTF, PAIRS = ROOT / "data/preds/p2_main", ROOT / "data/ci_p2_main.json", PAIRS_P2
     out = run(a.draws)
     for s, r in out["sets"].items():
         print(f"{s}  (unit = {r['unit']}, n = {r['units']})")

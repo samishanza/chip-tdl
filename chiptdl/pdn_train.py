@@ -35,6 +35,10 @@ CX = ROOT / "data/pdn_cx"
 KS = (0, 1, 2, 3, 4)
 GRID = [(lr, L) for lr in (1e-3, 2e-3, 4e-3) for L in (4, 8)]
 KINDS = ("node", "node_pe", "cell", "cell_scr")
+BASE = ROOT / "data/pdn_base"
+TRACK = {"p": {"tag": "p_main", "tuning": "p_tuning.json", "results": "results_p_main.json", "resid": False},
+         "p2": {"tag": "p2_main", "tuning": "p2_tuning.json", "results": "results_p2_main.json", "resid": True}}
+CFG = TRACK["p"]
 torch.set_num_threads(2)
 
 
@@ -115,8 +119,15 @@ def graph(path, pe=False, scramble=None):
     G = (B1 @ sp.diags(g) @ B1.T).tocsr()
     free = ~z["src"]
     gs = g / g.mean()  # conductance scale for the Ohm currents in normalised units
+    nx = z["nx_pe"] if pe else z["nx"]
+    extra = {}
+    if CFG["resid"]:  # Track P2: base drop and absolute injection as inputs; base enters the output
+        base = np.load(BASE / Path(path).name)["base"]
+        nx = np.column_stack([nx, base * 1e6 / 100, np.log1p(z["inj"] * 1e6)]).astype(np.float32)
+        extra = {"base": torch.tensor(base / itot, dtype=torch.float32), "uv": 1e-6 / itot}
     return {
-        "nx": torch.tensor(z["nx_pe"] if pe else z["nx"]), "ex": torch.tensor(z["ex"]), "fx": torch.tensor(z["fx"]),
+        **extra,
+        "nx": torch.tensor(nx), "ex": torch.tensor(z["ex"]), "fx": torch.tensor(z["fx"]),
         "A0": _t(A0), "S_ne": _t(S_ne), "S_en": _t(S_ne.T), "S_ef": _t(S_ef), "S_fe": _t(S_ef.T),
         "B1T": _t(B1.T), "g": torch.tensor(g, dtype=torch.float32), "G": _t(G[free][:, free]),
         "free": torch.tensor(free), "src": torch.tensor(z["src"].astype(np.float32)),
@@ -168,13 +179,14 @@ class Cache:
 
 def dims(kind):
     z = np.load(next(CX.glob("*_k0.npz")))
-    return (z["nx_pe"].shape[1] if kind == "node_pe" else z["nx"].shape[1]), z["ex"].shape[1], z["fx"].shape[1]
+    add = 2 if CFG["resid"] else 0
+    return (z["nx_pe"].shape[1] if kind == "node_pe" else z["nx"].shape[1]) + add, z["ex"].shape[1], z["fx"].shape[1]
 
 
 def train_one(kind, lr, L, seed, epochs, train_runs, val_runs, target=None, log=None):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    m = build(kind, dims(kind), L, target)
+    m = build(kind, dims(kind), L, target, resid=CFG["resid"])
     cache = Cache(kind == "node_pe", 1 if kind == "cell_scr" else None)
     opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs * len(train_runs))
@@ -199,14 +211,14 @@ def run_train(epochs, seeds):
     sets = items({"train", "val", "test"}, sp_)
     tr, va = sets["train"], sets["val"]
     tests = {s: v for s, v in sets.items() if s not in ("train", "val")}
-    tun_p = ROOT / "data/p_tuning.json"
+    tun_p = ROOT / "data" / CFG["tuning"]
     tun = json.loads(tun_p.read_text()) if tun_p.exists() else {}
-    tag = ROOT / "data/preds/p_main"
+    tag = ROOT / "data/preds" / CFG["tag"]
     tag.mkdir(parents=True, exist_ok=True)
     res = {"epochs": epochs, "seeds": seeds, "train_runs": len(tr), "val_runs": len(va), "models": {}}
 
     def target(L):
-        return n_params(build("cell", dims("cell"), L))
+        return n_params(build("cell", dims("cell"), L, resid=CFG["resid"]))
     for kind in KINDS:
         if kind not in tun:
             best = None
@@ -236,7 +248,7 @@ def run_train(epochs, seeds):
             res["models"][kind]["seeds"].append({"seed": s, "val": vl, "params": n_params(m), "s": round(time.time() - t),
                                                  "infer_s": times})
             print(f"{kind} s{s} params {n_params(m)} val {vl:.4f} {time.time() - t:.0f}s", flush=True)
-            (ROOT / "data/results_p_main.json").write_text(json.dumps(res, indent=1))
+            (ROOT / "data" / CFG["results"]).write_text(json.dumps(res, indent=1))
     if not (tag / "truth.npz").exists():
         tru = {}
         for set_, runs in tests.items():
@@ -247,6 +259,16 @@ def run_train(epochs, seeds):
                     tru[f"{r}_k{k}"] = z["drop"] / itot
         np.savez_compressed(tag / "truth.npz", **tru)
         (tag / "sets.json").write_text(json.dumps(tests))
+    if CFG["resid"]:  # fixed baselines for P2-H1, stored like a one-seed model
+        fixed = {"strap_base": {}, "zero": {}}
+        for set_, runs in tests.items():
+            for r in runs:
+                for k in KS:
+                    z = np.load(CX / f"{r}_k{k}.npz")
+                    fixed["strap_base"][f"{r}_k{k}"] = np.load(BASE / f"{r}_k{k}.npz")["base"] / float(z["inj"].sum())
+                    fixed["zero"][f"{r}_k{k}"] = np.zeros(len(z["nodes"]))
+        for name, d in fixed.items():
+            np.savez_compressed(tag / f"{name}_s0.npz", **d)
 
 
 # ---------------------------------------------------------------- P-H3: PCG at matched time, and warm start
@@ -320,7 +342,10 @@ def main():
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--seeds", type=int, default=5)
     ap.add_argument("--only", default="")
+    ap.add_argument("--track", choices=list(TRACK), default="p")
     a = ap.parse_args()
+    global CFG
+    CFG = TRACK[a.track]
     if a.cmd == "prep":
         from chiptdl.dataset import LEF, macro_lefs
         from chiptdl.layout import read_lef

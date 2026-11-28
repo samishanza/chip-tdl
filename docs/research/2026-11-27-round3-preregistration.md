@@ -181,7 +181,7 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     (EM proxy) and for drop (hotspot), with thresholds from each design's full truth and full prediction.
 - 2026-11-28 — **Track P results** (`2026-11-28-trackP-results.md`): P-H2 killed, P-H3 killed, P-H1 kill condition
   fires on ws8x8 and ws16x16 (holds on cim16x4 only). Every model is worse than a zero prediction on the ws arrays.
-- 2026-11-28 — **Amendment 3 (PROPOSED, not approved): Track P2, a physics base with a learned residual, and real
+- 2026-11-28 — **Amendment 3 (APPROVED by the user 2026-11-28): Track P2, a physics base with a learned residual, and real
   holes.** Reason: Track P failed at scale, not on topology. The models cannot carry a drop across a 250k-node grid
   in 8 hops, and the one design with real holes is a single layout. TopoDeep's lesson (physics base + learned
   residual) was not applied in Track P; it is here.
@@ -214,3 +214,20 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 
   **Statistics.** As in Track P: paired hierarchical bootstrap, seeds then units (layouts or 20 µm blocks), 1,000
   draws.
+- 2026-11-28 — **Track P2 implementation choices, fixed before any P2 model result** (code `chiptdl/pdn_base.py`,
+  `pdn_models.py`, `pdn_train.py --track p2`, `pdn_stats.py --track p2`):
+  - Landing: a met1 node with a met1–met2 via. Nearest landing by rail resistance (multi-source Dijkstra over met1
+    edges); ties go to the lower index. If a met1 piece has no landing, its nodes go to the nearest landing by
+    position, and the count is reported (unit tests: `tests/test_pdn_base.py`).
+  - Sanity check of the base alone, run before this entry on 5 complexes (no model involved):
+    - drop MAE 0.7–6.6% of the worst drop;
+    - base solve 0.11–0.17 s on ws16x16, against 0.24 s for the exact solve. **The base is nearly as costly as the
+      exact solve at this size**, so P2 can't claim speed; the report will say so.
+  - Inputs: the Track P features plus two node columns in absolute units, `base_uV / 100` and `log1p(inj_uA)`.
+    Reason: Track P's normalisations (by total current and √V) change with grid size.
+  - Output: a linear head (the residual may be negative), read as µV. Prediction = base + residual on free nodes;
+    sources are 0. The loss is Track P's (rel-MSE of full drop and Ohm current, plus 0.1 KCL).
+  - Tuning grid, epochs, seeds, splits, matched parameters and the validation rule are Track P's.
+  - Baselines `zero` and `strap_base` enter the stats as fixed models. P2-H1 gaps: `cell` − `strap_base`, `node` −
+    `strap_base`, `cell` − `zero`, `node` − `zero`. P2-H2 gaps: `cell` − `node_pe` and `cell` − `cell_scr`. Primary
+    metric for P2-H1: branch-current MAE at k = 0.

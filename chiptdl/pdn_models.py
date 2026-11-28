@@ -22,9 +22,9 @@ def spmm(a, x):
 
 
 class PNet(nn.Module):
-    def __init__(self, fn, fe, ff, hidden=64, layers=4, cells=False):
+    def __init__(self, fn, fe, ff, hidden=64, layers=4, cells=False, resid=False):
         super().__init__()
-        h, self.L, self.cells = hidden, layers, cells
+        h, self.L, self.cells, self.resid = hidden, layers, cells, resid
         self.en, self.ee = mlp(fn, h, h), mlp(fe, h, h)
         self.up0 = nn.ModuleList(mlp(3 * h, h, h) for _ in range(layers))
         self.up1 = nn.ModuleList(mlp((3 if cells else 2) * h, h, h) for _ in range(layers))
@@ -48,16 +48,18 @@ class PNet(nn.Module):
                 h2 = self.ln2[i](h2 + self.up2[i](torch.cat([h2, spmm(g["S_fe"], h1)], 1)))
             h1 = self.ln1[i](h1 + self.up1[i](torch.cat(m1, 1)))
             h0 = self.ln0[i](h0 + self.up0[i](m0))
-        d = nn.functional.softplus(self.head(torch.cat([h0, x0], 1))).squeeze(1)
-        return d * (1 - g["src"])
+        out = self.head(torch.cat([h0, x0], 1)).squeeze(1)
+        if self.resid:  # Track P2: base + residual (µV, linear head), in the target's normalised units
+            return (g["base"] + out * g["uv"]) * (1 - g["src"])
+        return nn.functional.softplus(out) * (1 - g["src"])
 
 
-def build(kind, dims, layers, target=None):
+def build(kind, dims, layers, target=None, resid=False):
     fn, fe, ff = dims
     cells = kind in ("cell", "cell_scr")
 
     def make(h):
-        return PNet(fn, fe, ff, hidden=h, layers=layers, cells=cells)
+        return PNet(fn, fe, ff, hidden=h, layers=layers, cells=cells, resid=resid)
     if target is None:
         return make(64)
     return make(min(range(16, 257, 2), key=lambda h: abs(n_params(make(h)) - target)))
