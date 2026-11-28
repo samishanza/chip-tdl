@@ -20,3 +20,12 @@ number) and needs no backend.
 ## Labels on numbers
 
 `tested` marks a deterministic number (solver, OpenROAD). `predicted` marks a model output.
+
+## Deploy (password-protected)
+
+Vercel project `chip-tdl-viewer`, https://chip-tdl-viewer.vercel.app. `middleware.js` (Vercel Routing Middleware) puts
+HTTP Basic Auth in front of every path, data files included, and fails closed if the env is missing. The credentials
+are the project's production env vars `SITE_USER` and `SITE_PASSWORD`; the password is also kept locally in
+`web/.deploy-password` (gitignored, never committed). `.vercelignore` uploads `public/data/` even though git ignores it.
+
+    npm run data && vercel deploy --prod --yes     # from web/
