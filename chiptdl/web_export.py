@@ -47,12 +47,12 @@ HYPOTHESES = [
     {"id": "P-H3", "track": "P", "status": "killed", "note": "2026-11-28-trackP-results.md",
      "claim": "Learning beats PCG at matched time on ws16x16",
      "evidence": "Inference 3-4 s vs exact 0.24 s; warm starts add 13-25% Jacobi iterations. Predicted at registration."},
-    {"id": "P2-H1", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "A learned residual on a strap-level solve helps at scale", "evidence": "Amendment 3, awaiting approval."},
-    {"id": "P2-H2", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "Faces help the residual on every held-out design", "evidence": "Amendment 3, awaiting approval."},
-    {"id": "P2-H3", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3; needs real-macro designs from Die Studio."},
+    {"id": "P2-H1", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "A learned residual on a strap-level solve helps at scale", "evidence": "Amendment 3 (approved 2026-11-28); training in progress."},
+    {"id": "P2-H2", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "Faces help the residual on every held-out design", "evidence": "Amendment 3 (approved 2026-11-28); training in progress."},
+    {"id": "P2-H3", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3 (approved 2026-11-28); real-macro designs requested from Die Studio."},
 ]
 
 
