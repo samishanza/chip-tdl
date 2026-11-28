@@ -3,7 +3,7 @@
   --page: #0d1117; --surface: #161b22; --border: #21262d; --grid: #21262d; --axis: #30363d;
   --ink: #e6edf3; --ink2: #c9d1d9; --muted: #8b949e; --accent: #1f6feb;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
-  --killed: #d03b3b; --supported: #0ca30c; --pending: #fab219; --proposed: #8b949e;
+  --killed: #d03b3b; --supported: #0ca30c; --pending: #fab219; --proposed: #8b949e; --untested: #8b949e;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink2); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; }

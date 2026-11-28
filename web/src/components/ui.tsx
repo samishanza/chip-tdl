@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import type { Status } from "../data";
 
-const ICON: Record<Status, string> = { killed: "✕", supported: "✓", pending: "…", proposed: "○" };
+const ICON: Record<Status, string> = { killed: "✕", supported: "✓", pending: "…", proposed: "○", untested: "–" };
 export function StatusTag({ s }: { s: Status }) {
   const c = `var(--${s})`;
-  return <span className="tag" style={{ color: c, border: `1px solid ${c}` }}>{ICON[s]} {s}</span>;
+  return <span className="tag" style={{ color: c, border: `1px solid ${c}` }}>{ICON[s]} {s === "untested" ? "not tested" : s}</span>;
 }
 
 /** Every number shown is from a deterministic run (`tested`) or a model output (`predicted`). */

@@ -16,7 +16,7 @@ export function Overview({ s, go }: { s: Summary; go: (v: string) => void }) {
         given the same information? Labels come from Die Studio's OpenROAD runs on SKY130. Every hypothesis was pre-registered with a kill rule before training.</p>
       <div className="grid" style={{ marginBottom: 20 }}>
         <div className="card"><div className="label">Hypotheses killed</div><div style={{ fontSize: 30, color: "var(--ink)" }}>{n("killed")}</div>
-          <div className="label">of {s.hypotheses.length} registered · {n("pending")} pending · {n("proposed")} proposed</div></div>
+          <div className="label">of {s.hypotheses.length} registered · {n("untested")} not tested · {n("proposed")} proposed</div></div>
         <div className="card"><div className="label">PDN label runs</div><div style={{ fontSize: 30, color: "var(--ink)" }}>{nRuns}</div>
           <div className="label">worst drop within a median 1.3% of OpenROAD PSM</div></div>
         <div className="card"><div className="label">Where faces helped</div><div style={{ fontSize: 30, color: "var(--ink)" }}>cim16x4</div>

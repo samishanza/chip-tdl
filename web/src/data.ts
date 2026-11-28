@@ -1,4 +1,4 @@
-export type Status = "killed" | "supported" | "pending" | "proposed";
+export type Status = "killed" | "supported" | "pending" | "proposed" | "untested";
 export interface Hypothesis { id: string; track: string; status: Status; note: string | null; claim: string; evidence: string }
 export type CI = [number, number, number];
 export type Gap = [number, number, number, string];

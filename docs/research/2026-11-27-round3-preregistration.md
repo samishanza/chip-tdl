@@ -231,3 +231,5 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   - Baselines `zero` and `strap_base` enter the stats as fixed models. P2-H1 gaps: `cell` − `strap_base`, `node` −
     `strap_base`, `cell` − `zero`, `node` − `zero`. P2-H2 gaps: `cell` − `node_pe` and `cell` − `cell_scr`. Primary
     metric for P2-H1: branch-current MAE at k = 0.
+- 2026-11-28 — **A-H2 killed, A-H3 killed, A-H4 not tested** (`2026-11-28-trackA-results.md`). The one per-layer win
+  over every matched baseline (cim16x4 vias, RUDY shown) does not survive the scramble, and disappears with RUDY hidden.
