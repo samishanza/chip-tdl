@@ -179,3 +179,38 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     (nodes and branches by position). Node-level resampling would ignore spatial correlation.
   - Metrics: drop MAE as % of the design's worst drop; branch-current MAE as % of the max |I|; top-10% F1 for |I|
     (EM proxy) and for drop (hotspot), with thresholds from each design's full truth and full prediction.
+- 2026-11-28 — **Track P results** (`2026-11-28-trackP-results.md`): P-H2 killed, P-H3 killed, P-H1 kill condition
+  fires on ws8x8 and ws16x16 (holds on cim16x4 only). Every model is worse than a zero prediction on the ws arrays.
+- 2026-11-28 — **Amendment 3 (PROPOSED, not approved): Track P2, a physics base with a learned residual, and real
+  holes.** Reason: Track P failed at scale, not on topology. The models cannot carry a drop across a 250k-node grid
+  in 8 hops, and the one design with real holes is a single layout. TopoDeep's lesson (physics base + learned
+  residual) was not applied in Track P; it is here.
+
+  **Base (fixed now).** `strap_base`: the SKY130 grid is met1 follow-pin rails under met4/met5 straps, with met2/met3
+  only in via stacks. Each met1 node's current is lumped onto the nearest via-stack landing on the same rail
+  (ties to the lower node index). The reduced network (met2–met5 plus landings) is solved exactly. A met1 node takes
+  its landing's drop. The residual the models learn is the true drop minus the base, which is mostly the rail drop
+  between straps: a local quantity within reach of 8 message-passing hops. The base's own error and time are
+  reported as a model.
+
+  **Models.** `node`, `node_pe`, `cell` and `cell_scr` as in Amendment 2 (same features, plus the base drop as a node
+  input), predicting the residual. The same loss on the full drop (base + residual), the same tuning grid, 5 seeds,
+  and parameter matching. Also `zero` and `strap_base` as baselines.
+
+  **Splits.** Train and validation as in Track P (mac8, ws2x2–ws4x4). Tests: ws8x8 and ws16x16 (already seen in
+  Track P: disclosed, not fresh), cim16x4, and **fresh** designs if they exist before training starts:
+  - (a) any die-studio v2 runs (ws6x6/os6x6 are mid-scale);
+  - (b) real-macro designs, requested from the die-studio session, not built here: a ws4x4 or mac8 base with 0, 1,
+    2 and 4 copies of the cim16x4 macro, 3 placements each. Their compute is die-studio's and is asked first.
+
+  | ID | Hypothesis | Supported if | Killed if |
+  |---|---|---|---|
+  | P2-H1 | A learned residual helps at scale | `cell` or `node` + residual beats both `strap_base` and `zero` on ws8x8 and ws16x16 branch-current MAE, interval excluding 0 | `strap_base` alone ties or wins |
+  | P2-H2 | Faces help the residual | The P-H1 rule (cell beats node_pe on current MAE **and** top-10% F1; cell_scr loses the gain) on every held-out design | Any held-out design ties, or the scramble keeps the gain |
+  | P2-H3 | Faces help more with real holes | On the real-macro designs (b), the cell − node_pe current-MAE gap falls with macro count: Spearman ρ ≤ −0.8, the 0-vs-4 interval < 0 | Flat. **Not tested** if (b) does not arrive |
+
+  **Reported, not a hypothesis:** base + residual wall time against exact and PCG on ws16x16. P-H3 already answered
+  that question for learned models alone.
+
+  **Statistics.** As in Track P: paired hierarchical bootstrap, seeds then units (layouts or 20 µm blocks), 1,000
+  draws.
