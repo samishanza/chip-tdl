@@ -110,7 +110,7 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 - 2026-11-27: the user upgraded to GitHub Pro (3,000 Actions minutes a month). Track B flow runs use Actions within that quota; anything beyond it is asked first.
 - 2026-11-27: **A-H1 killed** as pre-registered (`2026-11-27-trackA-controls.md`). Track A's real-target runs
   (A-H2–A-H4) continue unchanged.
-- 2026-11-27 — **Amendment 2 (PROPOSED, awaiting the user's approval; no model is built or trained before it): Track
+- 2026-11-27 — **Amendment 2 (APPROVED by the user 2026-11-27): Track
   B is replaced by Track P, the power-delivery network.** B-H1–B-H5 move to "deferred". Reason: the A-H1 kill plus
   the user's literature note. Per-net targets have no higher-order cause a matched baseline cannot be given. The PDN
   is a resistor network whose physics sits on branches (currents, KCL), faces (KVL) and holes (macro cutouts). The
@@ -162,3 +162,20 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 
   **Compute.** Laptop only; no Actions minutes. The synthetic-cutout re-solves are deterministic and local. Requests
   to die-studio (designs with 0–4 real macros) go through that repo's own session.
+- 2026-11-27 — **Track P implementation choices, fixed before any Track P result** (code `chiptdl/pdn_complex.py`,
+  `pdn_models.py`, `pdn_train.py`):
+  - Parallel branches (the same via listed twice in DEF; 20 on cim16x4) are merged by adding their conductances.
+    The solution is identical, and the merge removes spurious 2-cycles. With it, the projection is planar on all 550
+    complexes (planar gap 0), every face lifts, and B1·B2 = 0 exactly.
+  - Synthetic cutouts: k = 0–4 non-overlapping squares, side 25% of the grid's smaller extent, at seeded random
+    positions (sha1 of run and k). They delete met1–met3 nodes and their cells' current, then the grid is re-solved.
+  - Under the face rule, b1 of the filled complex has median 0, 1, 2, 3, 3 for k = 0–4 (ws16x16: 0, 23, 45, 52, 76;
+    cim16x4 at k = 0: 4). Reported before training.
+  - Tuning grid, the same for every model: lr {1e-3, 2e-3, 4e-3} × layers {4, 8}; 40 epochs; seed 0; selection on
+    the mac8 validation loss averaged over k = 0, 2, 4. Hidden width matched to `cell` at the same depth (all within
+    1.5%). Final runs use 5 seeds.
+  - Loss: rel-MSE(drop) + rel-MSE(Ohm current) + 0.1 rel-KCL residual, per graph.
+  - Statistics units: the layout for mac8 (11 test layouts); 20 µm spatial blocks for the single-layout designs
+    (nodes and branches by position). Node-level resampling would ignore spatial correlation.
+  - Metrics: drop MAE as % of the design's worst drop; branch-current MAE as % of the max |I|; top-10% F1 for |I|
+    (EM proxy) and for drop (hotspot), with thresholds from each design's full truth and full prediction.

@@ -228,8 +228,17 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
         src |= m
     e = np.array(edges, dtype=np.int64).reshape(-1, 2)
     e.sort(1)
+    g, kind, length, width = np.array(g), np.array(kind), np.array(length), np.array(width)
+    # parallel branches (e.g. the same via listed twice in DEF) merge into one: conductances add, the solution is
+    # unchanged, and no spurious 2-cycle enters the cycle space
+    u, first, inv = np.unique(e, axis=0, return_index=True, return_inverse=True)
+    inv = inv.ravel()
+    if len(u) < len(e):
+        g = np.bincount(inv, g, len(u))
+        width = np.where(kind[first] >= 5, np.bincount(inv, width, len(u)), width[first])
+        e, kind, length = u, kind[first], length[first]
     dropped = sum(power.values()) / VDD - inj.sum()
-    return PDN(net, nodes, e, np.array(g), np.array(kind), np.array(length), np.array(width), inj, src), dropped
+    return PDN(net, nodes, e, g, kind, length, width, inj, src), dropped
 
 
 def incidence(p: PDN):
