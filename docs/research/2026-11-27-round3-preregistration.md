@@ -108,3 +108,57 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 ## Amendments
 
 - 2026-11-27: the user upgraded to GitHub Pro (3,000 Actions minutes a month). Track B flow runs use Actions within that quota; anything beyond it is asked first.
+- 2026-11-27: **A-H1 killed** as pre-registered (`2026-11-27-trackA-controls.md`). Track A's real-target runs
+  (A-H2–A-H4) continue unchanged.
+- 2026-11-27 — **Amendment 2 (PROPOSED, awaiting the user's approval; no model is built or trained before it): Track
+  B is replaced by Track P, the power-delivery network.** B-H1–B-H5 move to "deferred". Reason: the A-H1 kill plus
+  the user's literature note. Per-net targets have no higher-order cause a matched baseline cannot be given. The PDN
+  is a resistor network whose physics sits on branches (currents, KCL), faces (KVL) and holes (macro cutouts). The
+  label pipeline was built before the vote, because it is data, not a model (`2026-11-27-pdn-labels.md`): 110
+  runs, worst-case drop within a median 1.3% of OpenROAD PSM, tile-map r = 0.989.
+
+  **Degeneracy, stated up front.** With known conductances and currents, KCL + KVL + Ohm determine the solution
+  uniquely. A hard KCL + KVL projection is therefore the exact solve, and "GNN + the same projection" equals the
+  label. So no model gets a hard projection. Every model uses the same output parameterisation: it predicts node
+  drops; branch currents follow from Ohm, so KVL is exact; and KCL is a soft residual loss ‖G d − i‖ with the same
+  weight for all models. Learning is only worth anything against the solver at matched time, which P-H3 tests.
+
+  **Complex (fixed now).** 0-cells: PDN nodes. 1-cells: wire pieces and via cuts, oriented by node index, with
+  conductance, layer, length and width. 2-cells: every minimal planar face of each layer's grid (rails × straps,
+  found as the bounded faces of the planar embedding per layer), plus via quads (two vias and the two wire pieces
+  between them on adjacent layers). Faces whose interior lies in a hard-macro footprint on any layer where that macro
+  has OBS are **not** filled, so cim16x4's cutout stays a hole on met1–met3. b1 of the filled complex is reported for
+  every run before training.
+
+  **Inputs.** Per node: layer, coordinates, injected current, source flag, local current density. Per branch:
+  conductance, layer, length, width. Per face: area, layer. Targets: node drop and branch current, both normalised by
+  the design's worst drop and total current (labels and errors in µV and µA are reported too).
+
+  **Models** (parameters within ±3%, the same tuning grid, 5 seeds):
+  - `node` — GNN on the conductance-weighted node graph.
+  - `node_pe` — `node` plus random-walk / Laplacian encodings, a resistive-distance-to-source feature, and the
+    face-count and b1 features the cell model sees.
+  - `cell` — 0/1/2-cochain network with separate lower and upper operators, using the conductance-weighted B1 and
+    the B2 face incidences.
+  - `cell_scr` — `cell` with a degree-preserving scramble of B2.
+  - `pcg_k` — Jacobi- and IC-preconditioned CG, k iterations, with k chosen to match model wall time.
+  - `exact` — the direct solve, for timing only.
+
+  **Splits.** The Track A protocol: mac8 by hash; ws8x8, ws16x16 and cim16x4 held out as whole designs.
+
+  | ID | Hypothesis | Supported if | Killed if |
+  |---|---|---|---|
+  | P-H1 | Faces carry information a node model cannot be given | `cell` beats `node_pe` on held-out designs, on normalised branch-current MAE **and** top-10% branch-current (EM-proxy) F1, interval excluding 0; `cell_scr` loses the gain | Tie with `node_pe`, or the scramble keeps the gain |
+  | P-H2 | The gain grows with holes | On **synthetic cutouts** — real PDNs re-solved after deleting all lower-layer grid inside 0–4 random macro-sized rectangles, labelled synthetic — the `cell` − `node_pe` gap falls monotonically with the number of holes (Spearman ρ ≤ −0.8, 0-vs-4 difference < 0). Real-macro designs are added if die-studio provides them | Flat |
+  | P-H3 | Learning is useful at all | At the model's wall time on ws16x16, `cell` or `node` has lower normalised drop MAE than `pcg_k`; **or**, used as a warm start, it cuts PCG iterations to a 1e-8 relative residual by ≥ 30% | `pcg_k` matches at matched time and the warm start saves < 30% |
+
+  Expected outcome, recorded before running: P-H3 is likely to be killed at these sizes (0.3 s exact solve at 250k
+  nodes). P-H1 and P-H2 answer the architecture question regardless of P-H3. A P-H3 kill would mean "topology
+  helps relative to a node model, but neither beats the solver here", and the report would say so.
+
+  **Out of scope until asked.** Dynamic IR drop (die-studio has VCDs but no decap or transient model here); absolute
+  EM limits (SKY130 EM rules not read); ICCAD 2023 / CircuitNet external checks (licence and labels to be read
+  first).
+
+  **Compute.** Laptop only; no Actions minutes. The synthetic-cutout re-solves are deterministic and local. Requests
+  to die-studio (designs with 0–4 real macros) go through that repo's own session.
