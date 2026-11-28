@@ -1,0 +1,138 @@
+"""Export results for the web viewer (web/). Everything shown in the app comes from files this script writes; it reads
+only the result JSONs and prediction files the experiments already produced. Nothing is recomputed or invented here.
+
+    .venv/bin/python -m chiptdl.web_export            # writes web/public/data/
+
+Outputs (gitignored, rebuilt on demand):
+  summary.json         hypotheses, Track A intervals, Track P intervals, PCG curves, PDN label agreement
+  pdn/index.json       one entry per exported PDN item (run, k, design, set, sizes, scale)
+  pdn/<run>_k<k>.bin   uint16 little-endian columns: x, y (on the item's bbox), layer, truth drop, then one column per
+                       model (seed 0). Drops are quantised on [0, CLIP x worst true drop]; values above clip saturate.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "web/public/data"
+TAG = ROOT / "data/preds/p_main"
+CX = ROOT / "data/pdn_cx"
+CLIP = 4.0
+MODELS = ("node", "node_pe", "cell", "cell_scr")
+BIG_KS = (0, 2, 4)  # ws16x16 only, to keep the download small
+
+# Hypothesis status is copied from the pre-registration and the results notes; the app links each one to its note.
+HYPOTHESES = [
+    {"id": "A-H1", "track": "A", "status": "killed", "note": "2026-11-27-trackA-controls.md",
+     "claim": "Higher-order cells beat the best matched-information baseline by 20% on in-family controls",
+     "evidence": "c2 ties hgnn_pool on cim16x4 and ws16x16 and loses on ws8x8; in-family wins (-17%, -15%) miss the 20% bar."},
+    {"id": "A-H2", "track": "A", "status": "pending", "note": None,
+     "claim": "TDL beats matched baselines on real post-route parasitics",
+     "evidence": "r1 (shown and hidden RUDY): never beats the best matched baseline; GBDT best on ws arrays. Formal call waits on the r2 runs."},
+    {"id": "A-H3", "track": "A", "status": "pending", "note": None,
+     "claim": "The coupling-capacitance gain survives with RUDY hidden",
+     "evidence": "r1 hidden: ties plain hgnn on mac8 and cim16x4. Formal call waits on the r2 runs."},
+    {"id": "P-H1", "track": "P", "status": "killed", "note": "2026-11-28-trackP-results.md",
+     "claim": "Faces carry information a node model cannot be given",
+     "evidence": "Holds on cim16x4 (real holes). On ws8x8 and ws16x16 the scrambled complex keeps the current-MAE gain; every model is worse than predicting zero there."},
+    {"id": "P-H2", "track": "P", "status": "killed", "note": "2026-11-28-trackP-results.md",
+     "claim": "The gain grows with holes (synthetic cutouts)",
+     "evidence": "Spearman of gap vs k: +0.2, -0.6, +0.7, +0.9; the rule needed <= -0.8."},
+    {"id": "P-H3", "track": "P", "status": "killed", "note": "2026-11-28-trackP-results.md",
+     "claim": "Learning beats PCG at matched time on ws16x16",
+     "evidence": "Inference 3-4 s vs exact 0.24 s; warm starts add 13-25% Jacobi iterations. Predicted at registration."},
+    {"id": "P2-H1", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "A learned residual on a strap-level solve helps at scale", "evidence": "Amendment 3, awaiting approval."},
+    {"id": "P2-H2", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "Faces help the residual on every held-out design", "evidence": "Amendment 3, awaiting approval."},
+    {"id": "P2-H3", "track": "P2", "status": "proposed", "note": "2026-11-27-round3-preregistration.md",
+     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3; needs real-macro designs from Die Studio."},
+]
+
+
+def _load(p):
+    p = ROOT / p
+    return json.loads(p.read_text()) if p.exists() else None
+
+
+def _track_a():
+    out = {}
+    for tag in ("r3_r1_shown", "r3_r1_hidden", "r3_r2_shown", "r3_r2_hidden"):
+        d = _load(f"data/ci_{tag}.json")
+        if d:
+            out[tag] = {"draws": d["draws"], "sets": {s: {k: v[k] for k in ("unit", "units", "models", "gaps")}
+                                                       for s, v in d["sets"].items()}}
+    return out
+
+
+def _pcg():
+    p, m = _load("data/results_p_pcg.json"), _load("data/results_p_main.json")
+    if not p:
+        return None
+    key = f"{p['run']}_k0"
+    curves = {n: [[round(t, 5), round(e, 6)] for t, e in c["time_err_pct"]] for n, c in p["curves"].items()}
+    ci = _load("data/ci_p_main.json")["sets"]["ws16x16/unseen_design|k0"]["models"]
+    pts = {k: {"infer_s": float(np.median([s["infer_s"][key] for s in v["seeds"]])),
+               "drop_nmae_pct": ci[k]["drop_nmae_pct"][0]} for k, v in m["models"].items()}
+    return {"design": p["design"], "free_nodes": p["free_nodes"], "exact_s": p["exact_s"], "ilu_setup_s": p["ilu_setup_s"],
+            "iters": {n: c["iters_to_1e-8"] for n, c in p["curves"].items()}, "curves": curves, "models": pts,
+            "warm": p["warm"]}
+
+
+def _labels():
+    runs = [r for r in _load("data/pdn_index.json")["runs"] if "skip" not in r]
+    keep = ("run", "design", "nodes", "edges", "b0", "b1_skeleton", "worst_uV", "psm_worst_uV", "worst_ratio", "heatmap_r")
+    return [{k: r.get(k) for k in keep} for r in runs]
+
+
+def _q(v, hi):
+    return np.clip(np.round(v / hi * 65535), 0, 65535).astype("<u2")
+
+
+def export_pdn():
+    (OUT / "pdn").mkdir(parents=True, exist_ok=True)
+    sets = json.loads((TAG / "sets.json").read_text())
+    truth = np.load(TAG / "truth.npz")
+    preds = {m: np.load(TAG / f"{m}_s0.npz") for m in MODELS}
+    cxi = {(r["run"], r["k"]): r for r in json.loads((ROOT / "data/pdn_cx_index.json").read_text())}
+    items = []
+    for s, runs in sets.items():
+        for r in runs:
+            design = s.split("/")[0]
+            for k in (BIG_KS if design == "ws16x16" else range(5)):
+                key = f"{r}_k{k}"
+                z = np.load(CX / f"{key}.npz")
+                nodes, itot = z["nodes"], float(z["inj"].sum())
+                to_uv = itot * 1e6
+                t = truth[key] * to_uv
+                hi = max(float(t.max()), 1e-12) * CLIP
+                lo_xy, hi_xy = nodes[:, 1:].min(0), nodes[:, 1:].max(0)
+                span = np.maximum(hi_xy - lo_xy, 1e-9)
+                cols = [_q(nodes[:, 1] - lo_xy[0], span[0]), _q(nodes[:, 2] - lo_xy[1], span[1]),
+                        nodes[:, 0].astype("<u2"), _q(t, hi)] + [_q(preds[m][key] * to_uv, hi) for m in MODELS]
+                np.concatenate(cols).tofile(OUT / "pdn" / f"{key}.bin")
+                c = cxi[(r, k)]
+                items.append({"key": key, "run": r, "k": k, "design": design, "set": s, "n": int(len(nodes)),
+                              "bbox": [*map(float, lo_xy), *map(float, hi_xy)], "drop_hi_uV": hi,
+                              "worst_uV": float(t.max()), "b1": c["b1"], "faces": c["F"], "models": list(MODELS)})
+    (OUT / "pdn/index.json").write_text(json.dumps({"clip": CLIP, "items": items}))
+    return items
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    cip = _load("data/ci_p_main.json")
+    summary = {"hypotheses": HYPOTHESES, "track_a": _track_a(),
+               "track_p": {"draws": cip["draws"], "sets": cip["sets"], "P-H2": cip["P-H2"]},
+               "pcg": _pcg(), "labels": _labels()}
+    (OUT / "summary.json").write_text(json.dumps(summary))
+    items = export_pdn()
+    size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
+    print(f"summary + {len(items)} PDN items, {size / 1e6:.1f} MB in {OUT}")
+
+
+if __name__ == "__main__":
+    main()
