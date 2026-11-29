@@ -335,3 +335,7 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   with no claims; held-out designs remain the same 3 layouts. Minimum effects: −0.25 pp for the learned correction;
   −0.15 pp and +0.02 F1 for faces. Runs on FarmShare. Weights, configs and seeds are saved for every model. Packages
   are pinned (`requirements-v2.lock`) and not upgraded until v2 is done.
+- 2026-11-29 — **v2 replication run and evaluated** (`2026-11-29-v2-replication-results.md`). FarmShare job 2038157,
+  81/81 tasks completed; statistics by `chiptdl.v2_stats --draws 2000` with no change to the pre-registered rules.
+  C1–C5 all supported. The platform check (P2 cell seed 0 retrained on FarmShare) gave validation loss 0.155 against
+  P2's 0.137; reported, not gating, and v2 numbers are compared only with v2 numbers.
