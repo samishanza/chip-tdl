@@ -386,3 +386,14 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
       primary. Where the two disagree in sign, both are reported and the primary decides the reading.
   - The training-with-holes arm runs once per removal type: the frozen P2 config, with one base's strap-removed
     layouts of that type added to training, and testing on the other base.
+- 2026-11-29 — **Addition to Amendment 7: a matched control for the training-with-holes arm (fixed before any
+  strap-removal data).**
+  - **Control.** For each removal type, a control model is trained with the same frozen P2 config, training set, epoch
+    count and seeds as the arm. The only change is that the added layouts are the **unmodified** layouts of the same
+    base (s = 0) instead of its strap-removed layouts. The number of added layouts is matched by repeating the s = 0
+    layout, so the arm and the control see the same base the same number of times; only the removed straps differ.
+  - **Test.** Both are tested on the same other base, at every dose and location.
+  - **Effect of training with holes**, per removal type and per dose: (arm − control) in current MAE and F1 on the
+    other base, paired by seed. Ten seeds; the exact paired sign-flip p and a bootstrap interval are reported. These
+    are descriptive, because the analysis is exploratory.
+  - The arm's comparison with the plain P2 model is still reported, but the arm − control difference is the reading.
