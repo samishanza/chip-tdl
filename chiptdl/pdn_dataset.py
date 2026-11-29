@@ -42,11 +42,13 @@ def locate(def_path: str):
 
 
 def one(r, macros):
-    ex, log = locate(r["def"])
+    from chiptdl.runs import resolve
+    d = resolve(r["def"])
+    ex, log = locate(d)
     if not (ex / "instance_power.txt").exists():
         return {"run": r["run"], "design": r["design"], "skip": "no die_extract instance_power"}
     t0 = time.time()
-    p, dropped = pdn.build(r["def"], ex / "instance_power.txt", macros)
+    p, dropped = pdn.build(d, ex / "instance_power.txt", macros)
     t1 = time.time()
     pdn.solve(p)
     t2 = time.time()

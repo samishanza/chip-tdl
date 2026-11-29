@@ -1,6 +1,6 @@
 """Build one complex per Die Studio run (data/complexes/<run>.pkl) and an index (data/index.json).
 
-    .venv/bin/python -m chiptdl.dataset [--runs ~/die-studio/runs/github] [--workers 3]
+    .venv/bin/python -m chiptdl.dataset [--runs <dir>; default: github root in runs.json] [--workers 3]
 
 Each run must have orfs/results/.../6_final.def and 6_final.spef. Evidence kept per run: Die Studio run id, design,
 settings, the DEF/SPEF paths and sizes, and the Die Studio commit the parsers were checked against.
@@ -81,10 +81,11 @@ def _one(r: dict) -> dict:
     if out.exists():
         return {**r, **json.loads((OUT / f"{r['run']}.json").read_text())}
     t0 = time.time()
-    L = read_def(r["def"])
+    from chiptdl.runs import resolve
+    L = read_def(resolve(r["def"]))
     macros = read_lef(LEF, *macro_lefs())
-    g = build(L, read_spef(r["spef"]), macros)
-    g = add3d(g, L, read_special_rects(r["def"]), read_tech_lef(TLEF), macros)
+    g = build(L, read_spef(resolve(r["spef"])), macros)
+    g = add3d(g, L, read_special_rects(resolve(r["def"])), read_tech_lef(TLEF), macros)
     with open(out, "wb") as fh:
         pickle.dump(g, fh, protocol=5)
     meta = {"voxels": int(g["vox_x"].shape[0]), "cells": int(g["cell_x"].shape[0]), "nets": int(g["net_x"].shape[0]), "tiles": int(g["tile_x"].shape[0]),
@@ -95,12 +96,13 @@ def _one(r: dict) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--runs", default=str(Path.home() / "die-studio/runs/github"))
+    ap.add_argument("--runs", default=None)  # default: the github root in runs.json
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--only", default="")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    runs = find_runs(Path(a.runs))
+    from chiptdl.runs import root
+    runs = find_runs(Path(a.runs) if a.runs else root("github"))
     if a.only:
         runs = [r for r in runs if r["design"] in a.only.split(",") or r["run"] in a.only.split(",")]
     runs.sort(key=lambda r: r["def_mb"])

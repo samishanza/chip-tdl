@@ -366,3 +366,23 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   The label is therefore not changed until the removal type is confirmed. If Die Studio removes segments, the set
   stays a hole test; if it removes whole straps, it becomes a mesh-regularity (uneven face size) test. Either way the
   analysis stays exploratory.
+- 2026-11-29 — **Amendment 7: strap-removal set, two removal types and two source models (fixed before any
+  strap-removal data).** Replaces the "label pending" entry above. Exploratory, as before.
+  - **Two arms on the same bases, locations and placement.** Bases `dr_k0_p0` and ws4x4 run 46005759850; doses
+    s ∈ {0, 1, 2, 4}; the same 3 seeded locations per dose for both arms. That is 24 runs per arm, 48 in all. The
+    s = 0 runs are shared by construction, but each arm keeps its own copy so that the two arms are processed alike.
+    - **Segment removal (hole test):** remove s met4 segments, each between two adjacent met5 crossings. Under
+      Amendment 5, one such segment on `dr_k0_p0` gives b1 = 6 (`missing_v`).
+    - **Whole-strap removal (regularity test):** remove the s met4 straps that contain those segments, along their
+      whole length. Under Amendment 5 this gives b1 = 0 (larger filled faces, uneven face sizes).
+    - Both cases are tests in `tests/test_beta1.py` (`test_v1_grid_cuts`). β₁ is computed for every run with
+      `chiptdl.beta1` and reported. A run whose β₁ contradicts its arm (a hole-arm run with b1 = 0 for s > 0, or a
+      regularity-arm run with b1 > 0) is reported and kept, and is not moved between arms.
+  - **Labels under both source models**, built from the same runs:
+    - **P2's model** (every top-layer VDD pin at 1.8 V) is **primary**: it is used for the training-with-holes arm,
+      so the added layouts match P2's training labels, and for the primary dose analysis.
+    - **OpenROAD's bump model** (sources read from PSM's exported network, per-node voltages from an exact solve,
+      worst drop within 1% of PSM's) is **secondary**: the dose analysis is repeated on it and reported beside the
+      primary. Where the two disagree in sign, both are reported and the primary decides the reading.
+  - The training-with-holes arm runs once per removal type: the frozen P2 config, with one base's strap-removed
+    layouts of that type added to training, and testing on the other base.

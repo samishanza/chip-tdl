@@ -26,6 +26,7 @@ import scipy.sparse as sp
 import torch
 
 from chiptdl import pdn, pdn_complex as pc
+from chiptdl.runs import resolve
 from chiptdl.models_v2 import n_params
 from chiptdl.pdn_models import build
 from chiptdl.protocol import splits
@@ -53,7 +54,7 @@ def load_pdn(run):
 
 
 def macro_rects(r, macros):
-    _, _, _, _, comps, _ = pdn.read_def_pdn(r["def"])
+    _, _, _, _, comps, _ = pdn.read_def_pdn(resolve(r["def"]))
     out = []
     for m, x, y, o in comps.values():
         if m in macros and macros[m].cls.upper().startswith("BLOCK"):

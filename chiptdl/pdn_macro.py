@@ -24,7 +24,8 @@ from chiptdl.layout import read_lef
 from chiptdl.protocol import splits
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNS = Path.home() / "die-studio/runs/farmshare"
+from chiptdl.runs import root as _root
+RUNS = _root("farmshare")
 BATCH = "macro-dose"
 IDX, PIDX = ROOT / "data/macro_index.json", ROOT / "data/macro_pdn_index.json"
 TAG = ROOT / "data/preds/p2_macro"

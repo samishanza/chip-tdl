@@ -25,7 +25,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 V2 = ROOT / "data/v2"
-RUNS = Path.home() / "die-studio/runs/github"
+from chiptdl.runs import resolve, root as _root
+RUNS = _root("github")
 WS_SMALL = ("ws2x2", "ws3x3", "ws4x4")
 OPTIONS = ("B", "A")
 KINDS = ("node", "node_pe", "cell", "cell_scr")
@@ -57,7 +58,7 @@ def index():
     from chiptdl.pdn_dataset import locate
     units, skipped = {}, []
     for r in sorted(find_runs(RUNS), key=lambda r: r["run"]):
-        ex, _ = locate(r["def"])
+        ex, _ = locate(resolve(r["def"]))
         if not (ex / "instance_power.txt").exists():
             skipped.append({"run": r["run"], "design": r["design"], "skip": "no die_extract instance_power"})
             continue
@@ -68,9 +69,9 @@ def index():
             units[key] = {**r, "repeats": [], "roles": {o: role(r["design"], r["settings"], o) for o in OPTIONS}}
     for u in units.values():  # are repeats of a unit identical layouts? (reported only)
         if u["repeats"]:
-            h0 = _sha1(u["def"])
+            h0 = _sha1(resolve(u["def"]))
             for rp in u["repeats"]:
-                rp["def_identical"] = _sha1(rp["def"]) == h0
+                rp["def_identical"] = _sha1(resolve(rp["def"])) == h0
     V2.mkdir(parents=True, exist_ok=True)
     out = {"source": str(RUNS), "runs_found": sum(1 + len(u["repeats"]) for u in units.values()) + len(skipped),
            "units": list(units.values()), "skipped": skipped}
