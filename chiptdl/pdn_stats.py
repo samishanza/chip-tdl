@@ -62,8 +62,9 @@ def per_item(pred, truth, gm):
             "hot_top10_f1": (2.0 * (tn & pn), tn.astype(float) + pn, gm["nblk"])}
 
 
-def run(draws=1000, seed=0):
-    sets = json.loads((TAG / "sets.json").read_text())
+def run(draws=1000, seed=0, blocks=False, keep_boot=False, sets=None):
+    """blocks=True uses 20 um blocks as units even for multi-layout sets (blocks of all layouts pooled)."""
+    sets = sets or json.loads((TAG / "sets.json").read_text())
     truth = dict(np.load(TAG / "truth.npz"))
     models = {}
     for f in sorted(TAG.glob("*_s*.npz")):
@@ -76,7 +77,7 @@ def run(draws=1000, seed=0):
         for k in ks:
             keys = [f"{r}_k{k}" for r in runs]
             geo = {key: _geom(key) for key in keys}
-            unit = "layout" if len(keys) > 1 else f"{BLOCK:.0f}um_block"
+            unit = "layout" if len(keys) > 1 and not blocks else f"{BLOCK:.0f}um_block"
             per = {}
             for kind, seeds in models.items():
                 per[kind] = []
@@ -87,10 +88,10 @@ def run(draws=1000, seed=0):
                             st.setdefault(name, [[], []])
                             if unit == "layout":
                                 st[name][0].append(num.sum()), st[name][1].append(den.sum())
-                            else:
+                            else:  # blocks of every layout in the set, concatenated
                                 m = int(max(geo[key]["nblk"].max(), geo[key]["eblk"].max()) + 1)
-                                st[name][0] = np.bincount(blk, num, m)
-                                st[name][1] = np.bincount(blk, den, m)
+                                st[name][0] = np.concatenate([np.asarray(st[name][0], float), np.bincount(blk, num, m)])
+                                st[name][1] = np.concatenate([np.asarray(st[name][1], float), np.bincount(blk, den, m)])
                     per[kind].append({n: (np.asarray(a), np.asarray(b)) for n, (a, b) in st.items()})
             ref = next(iter(per))
             n_units = len(per[ref][0]["drop_nmae_pct"][0])
@@ -145,8 +146,10 @@ def run(draws=1000, seed=0):
                             "k4_minus_k0": [round(pts[-1] - pts[0], 4), round(float(lo), 4), round(float(hi), 4)]}
     out["P-H2"] = ph2
     for v in out["sets"].values():
-        v.pop("_boot")
-    OUTF.write_text(json.dumps(out, indent=1))
+        if not keep_boot:
+            v.pop("_boot")
+    if not keep_boot:
+        OUTF.write_text(json.dumps(out, indent=1))
     return out
 
 

@@ -237,3 +237,23 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   on strap_base beats strap_base and zero on ws8x8 and ws16x16 at every k; cell beats node_pe and cell_scr on both
   metrics on all three held-out designs (k = 0). Caveats recorded there: 33–47% of the cell − node_pe gain survives
   the scramble; one layout per held-out design; the ws arrays were seen in Track P. No speed claim.
+- 2026-11-29 — **P2-H3 implementation choices, fixed before any macro-set result** (code `chiptdl/pdn_macro.py`).
+  Set (b) arrived after P2 training: 12 runs, `dr_k{0,1,2,4}_p{0,1,2}` (Die Studio Slurm 2036462, commit da91e23,
+  `runs/farmshare/macro-dose/HANDOFF.md`). The macro LEF is byte-identical to cim16x4's. Die Studio reports that the
+  three k = 0 runs are identical, and that worst IR drop is at most 0.21 mV and moves more with placement than with
+  macro count.
+  - The macro runs get their own index (`data/macro_index.json`). They never enter `data/index.json` or
+    `data/pdn_index.json`, so they cannot reach a training split. "Macro count" (m) is distinct from synthetic cutouts
+    (k): only k = 0 is built for these runs.
+  - P2 model weights were not saved. `cell` and `node_pe` are retrained with the identical P2 config: tuning from
+    `p2_tuning.json`, the same seeds 0–4 and the same train/val runs. Reproduction is checked against the saved
+    `p2_main` validation losses and test predictions before the macro predictions are used. If reproduction fails,
+    that is reported and the macro result is labelled accordingly. `node` and `cell_scr` are not retrained, since
+    the rule uses only `cell` − `node_pe`. `strap_base` is reported as a fixed reference.
+  - Statistics: Track P's paired hierarchical bootstrap with 1,000 draws. Each macro count is one set of its 3 runs
+    with **layouts as units** (Track P's rule for multi-layout sets). Spearman ρ is taken over m = 0, 1, 2, 4 on the
+    point gaps. The 0-vs-4 interval is the difference of the two counts' bootstrap draws, as in P-H2. The identical
+    k = 0 repeats mean the m = 0 interval carries seed variance only; this is disclosed. A 20 µm-block bootstrap is
+    reported as a sensitivity analysis and does not change the call.
+  - Die Studio v2 pilot runs (set (a)) are not used for P2: they arrived after training, and Amendment 3 admitted
+    them only "if they exist before training starts".
