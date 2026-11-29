@@ -19,9 +19,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web/public/data"
 TAG = ROOT / "data/preds/p_main"
+TAG2 = ROOT / "data/preds/p2_main"
 CX = ROOT / "data/pdn_cx"
 CLIP = 4.0
 MODELS = ("node", "node_pe", "cell", "cell_scr")
+P2_MODELS = ("cell", "node", "strap_base")  # shown as p2:<name>
 BIG_KS = (0, 2, 4)  # ws16x16 only, to keep the download small
 
 # Hypothesis status is copied from the pre-registration and the results notes; the app links each one to its note.
@@ -47,12 +49,14 @@ HYPOTHESES = [
     {"id": "P-H3", "track": "P", "status": "killed", "note": "2026-11-28-trackP-results.md",
      "claim": "Learning beats PCG at matched time on ws16x16",
      "evidence": "Inference 3-4 s vs exact 0.24 s; warm starts add 13-25% Jacobi iterations. Predicted at registration."},
-    {"id": "P2-H1", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "A learned residual on a strap-level solve helps at scale", "evidence": "Amendment 3 (approved 2026-11-28); training in progress."},
-    {"id": "P2-H2", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "Faces help the residual on every held-out design", "evidence": "Amendment 3 (approved 2026-11-28); training in progress."},
+    {"id": "P2-H1", "track": "P2", "status": "supported", "note": "2026-11-28-trackP2-results.md",
+     "claim": "A learned residual on a strap-level solve helps at scale",
+     "evidence": "cell and node + residual beat strap_base and zero on ws8x8 and ws16x16 current MAE at every k (ws16x16: cell 0.72% vs base 2.31%, zero 2.65%). No speed case: 1.9-3.0 s vs 0.24 s exact."},
+    {"id": "P2-H2", "track": "P2", "status": "supported", "note": "2026-11-28-trackP2-results.md",
+     "claim": "Faces help the residual on every held-out design",
+     "evidence": "cell beats node_pe and its scramble on current MAE and F1 on all 3 held-out designs. About half the gain (33-47%) survives the scramble; one layout per design."},
     {"id": "P2-H3", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3 (approved 2026-11-28); real-macro designs requested from Die Studio."},
+     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3; real-macro designs requested from Die Studio, not yet arrived."},
 ]
 
 
@@ -85,6 +89,18 @@ def _pcg():
             "warm": p["warm"]}
 
 
+def _p2():
+    c, m = _load("data/ci_p2_main.json"), _load("data/results_p2_main.json")
+    if not c:
+        return None
+    key = f"{json.loads((TAG2 / 'sets.json').read_text())['ws16x16/unseen_design'][0]}_k0"
+    infer = {k: float(np.median([s["infer_s"][key] for s in v["seeds"] if key in s.get("infer_s", {})]))
+             for k, v in m["models"].items() if any(key in s.get("infer_s", {}) for s in v["seeds"])}
+    b = {r["key"]: r for r in _load("data/pdn_base_index.json")}[key]
+    return {"draws": c["draws"], "sets": c["sets"], "infer_s": infer, "base_s": b["total_s"],
+            "exact_s": _load("data/results_p_pcg.json")["exact_s"]}
+
+
 def _labels():
     runs = [r for r in _load("data/pdn_index.json")["runs"] if "skip" not in r]
     keep = ("run", "design", "nodes", "edges", "b0", "b1_skeleton", "worst_uV", "psm_worst_uV", "worst_ratio", "heatmap_r")
@@ -100,6 +116,8 @@ def export_pdn():
     sets = json.loads((TAG / "sets.json").read_text())
     truth = np.load(TAG / "truth.npz")
     preds = {m: np.load(TAG / f"{m}_s0.npz") for m in MODELS}
+    preds |= {f"p2:{m}": np.load(TAG2 / f"{m}_s0.npz") for m in P2_MODELS}
+    names = list(preds)
     cxi = {(r["run"], r["k"]): r for r in json.loads((ROOT / "data/pdn_cx_index.json").read_text())}
     items = []
     for s, runs in sets.items():
@@ -115,12 +133,12 @@ def export_pdn():
                 lo_xy, hi_xy = nodes[:, 1:].min(0), nodes[:, 1:].max(0)
                 span = np.maximum(hi_xy - lo_xy, 1e-9)
                 cols = [_q(nodes[:, 1] - lo_xy[0], span[0]), _q(nodes[:, 2] - lo_xy[1], span[1]),
-                        nodes[:, 0].astype("<u2"), _q(t, hi)] + [_q(preds[m][key] * to_uv, hi) for m in MODELS]
+                        nodes[:, 0].astype("<u2"), _q(t, hi)] + [_q(preds[m][key] * to_uv, hi) for m in names]
                 np.concatenate(cols).tofile(OUT / "pdn" / f"{key}.bin")
                 c = cxi[(r, k)]
                 items.append({"key": key, "run": r, "k": k, "design": design, "set": s, "n": int(len(nodes)),
                               "bbox": [*map(float, lo_xy), *map(float, hi_xy)], "drop_hi_uV": hi,
-                              "worst_uV": float(t.max()), "b1": c["b1"], "faces": c["F"], "models": list(MODELS)})
+                              "worst_uV": float(t.max()), "b1": c["b1"], "faces": c["F"], "models": names})
     (OUT / "pdn/index.json").write_text(json.dumps({"clip": CLIP, "items": items}))
     return items
 
@@ -130,7 +148,7 @@ def main():
     cip = _load("data/ci_p_main.json")
     summary = {"hypotheses": HYPOTHESES, "track_a": _track_a(),
                "track_p": {"draws": cip["draws"], "sets": cip["sets"], "P-H2": cip["P-H2"]},
-               "pcg": _pcg(), "labels": _labels()}
+               "track_p2": _p2(), "pcg": _pcg(), "labels": _labels()}
     (OUT / "summary.json").write_text(json.dumps(summary))
     items = export_pdn()
     size = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())

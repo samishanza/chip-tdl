@@ -233,3 +233,7 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     metric for P2-H1: branch-current MAE at k = 0.
 - 2026-11-28 — **A-H2 killed, A-H3 killed, A-H4 not tested** (`2026-11-28-trackA-results.md`). The one per-layer win
   over every matched baseline (cim16x4 vias, RUDY shown) does not survive the scramble, and disappears with RUDY hidden.
+- 2026-11-28 — **P2-H1 supported, P2-H2 supported, P2-H3 pending** (`2026-11-28-trackP2-results.md`). Residual
+  on strap_base beats strap_base and zero on ws8x8 and ws16x16 at every k; cell beats node_pe and cell_scr on both
+  metrics on all three held-out designs (k = 0). Caveats recorded there: 33–47% of the cell − node_pe gain survives
+  the scramble; one layout per held-out design; the ws arrays were seen in Track P. No speed claim.

@@ -3,12 +3,14 @@ import { loadSummary, type Summary } from "./data";
 import { Overview } from "./views/Overview";
 import { PdnExplorer } from "./views/PdnExplorer";
 import { TrackP } from "./views/TrackP";
+import { TrackP2 } from "./views/TrackP2";
 import { TrackA } from "./views/TrackA";
 import { Labels } from "./views/Labels";
 
 const VIEWS = [
   { id: "overview", label: "Findings" },
   { id: "pdn", label: "PDN Explorer" },
+  { id: "trackp2", label: "Track P2: physics + residual" },
   { id: "trackp", label: "Track P: IR drop" },
   { id: "tracka", label: "Track A: Parasitics" },
   { id: "labels", label: "Label Quality" },
@@ -31,6 +33,7 @@ export function App() {
     : !s ? <p className="lede">Loading…</p>
     : view === "overview" ? <Overview s={s} go={(v) => setView(v as ViewId)} />
     : view === "pdn" ? <PdnExplorer />
+    : view === "trackp2" ? <TrackP2 s={s} />
     : view === "trackp" ? <TrackP s={s} />
     : view === "tracka" ? <TrackA s={s} />
     : <Labels s={s} />;

@@ -7,6 +7,7 @@ export interface Summary {
   hypotheses: Hypothesis[];
   track_a: Record<string, { draws: number; sets: Record<string, SetResult> }>;
   track_p: { draws: number; sets: Record<string, SetResult>; "P-H2": Record<string, Record<string, { gap_by_k: number[]; spearman: number; k4_minus_k0: CI }>> };
+  track_p2: { draws: number; sets: Record<string, SetResult>; infer_s: Record<string, number>; base_s: number; exact_s: number } | null;
   pcg: { design: string; free_nodes: number; exact_s: number; ilu_setup_s: number; iters: Record<string, number>;
          curves: Record<string, [number, number][]>; models: Record<string, { infer_s: number; drop_nmae_pct: number }>;
          warm: Record<string, Record<string, number>> } | null;
@@ -34,7 +35,10 @@ export async function loadPdn(it: PdnItem) {
 }
 
 export const MODEL_COLOR: Record<string, string> = { node: "var(--s1)", node_pe: "var(--s2)", cell: "var(--s3)", cell_scr: "var(--s4)" };
-export const MODEL_LABEL: Record<string, string> = { node: "node GNN", node_pe: "node GNN + encodings", cell: "cell complex", cell_scr: "cell complex, scrambled faces" };
+export const MODEL_LABEL: Record<string, string> = { node: "node GNN", node_pe: "node GNN + encodings", cell: "cell complex", cell_scr: "cell complex, scrambled faces",
+  "p2:cell": "P2: cell complex + residual", "p2:node": "P2: node GNN + residual", "p2:strap_base": "P2: strap-level solve (base)" };
+export const P2_LABEL: Record<string, string> = { node: "node GNN + residual", node_pe: "node GNN + encodings + residual", cell: "cell complex + residual",
+  cell_scr: "cell complex, scrambled faces + residual", strap_base: "strap-level solve alone", zero: "predict zero" };
 export const METRIC_LABEL: Record<string, string> = {
   drop_nmae_pct: "Drop MAE (% of worst drop)", cur_nmae_pct: "Branch-current MAE (% of max |I|)",
   cur_top10_f1: "Top-10% branch-current F1 (EM proxy)", hot_top10_f1: "Top-10% drop-node F1 (hotspots)",
