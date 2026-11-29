@@ -25,9 +25,17 @@ OUT = ROOT / "data/pdn"
 
 
 def locate(def_path: str):
-    base = Path(def_path).parent  # .../orfs/results/<plat>/<design>/base
-    orfs = base.parents[3]
-    plat, design = base.parent.parent.name, base.parent.name
+    """die_extract report dir and log for a run, from its DEF path (full ORFS tree or FarmShare slim/)."""
+    d = Path(def_path)
+    if d.parent.name == "slim":  # <run>/slim/6_final.def.gz; reports stay under <run>/orfs/
+        base = next(iter(d.parents[1].glob("orfs/reports/*/*/base")), None)
+        if base is None:
+            return d.parent / "missing", d.parent / "missing.log"
+        orfs, plat, design = base.parents[3], base.parent.parent.name, base.parent.name
+    else:
+        base = d.parent  # .../orfs/results/<plat>/<design>/base
+        orfs = base.parents[3]
+        plat, design = base.parent.parent.name, base.parent.name
     ex = orfs / "reports" / plat / design / "base" / "die_extract"
     log = orfs / "logs" / plat / design / "base" / "die_extract.log"
     return ex, log

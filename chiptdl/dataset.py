@@ -35,21 +35,31 @@ def macro_lefs() -> list[Path]:
 def find_runs(base: Path) -> list[dict]:
     runs = []
     for r in sorted(base.iterdir()):
-        defs = list(r.glob("*/orfs/results/*/*/base/6_final.def"))
-        if not defs:
-            continue
-        d = defs[0]
-        s = d.with_suffix(".spef")
-        if not s.exists():
-            continue
-        man = json.loads(next(r.glob("*/manifest.json")).read_text())
-        des = man.get("design")
-        des = des.get("name") if isinstance(des, dict) else des
-        par = man.get("parameters") or {}
-        runs.append({"run": r.name, "design": des or d.parts[-3], "def": str(d), "spef": str(s),
-                     "settings": par.get("settings") or {"CLOCK_PERIOD": par.get("clock_period_ns")},
-                     "def_mb": round(d.stat().st_size / 1e6, 1), "spef_mb": round(s.stat().st_size / 1e6, 1)})
+        # Actions: one run per batch dir, full ORFS tree. FarmShare: many runs per batch dir, DEF/SPEF gzipped in slim/
+        full = list(r.glob("*/orfs/results/*/*/base/6_final.def"))
+        for d in (full[:1] if full else sorted(r.glob("*/slim/6_final.def.gz"))):
+            run = _run(r, d)
+            if run:
+                runs.append(run)
     return runs
+
+
+def _run(r: Path, d: Path) -> dict | None:
+    rd = d.parents[5] if d.suffix == ".def" else d.parents[1]  # the run folder holding manifest.json
+    s = d.with_suffix(".spef") if d.suffix == ".def" else d.parent / "6_final.spef.gz"
+    if not s.exists():
+        return None
+    mp = rd / "manifest.json" if (rd / "manifest.json").exists() else next(r.glob("*/manifest.json"))
+    man = json.loads(mp.read_text())
+    des = man.get("design")
+    des = des.get("name") if isinstance(des, dict) else des
+    if not des and d.suffix == ".gz":
+        des = next(iter(rd.glob("orfs/reports/*/*/base")), d).parent.name
+    par = man.get("parameters") or {}
+    name = r.name if d.suffix == ".def" else f"{r.name}__{rd.name}"  # used as a filename, so no "/"
+    return {"run": name, "design": des or d.parts[-3], "def": str(d), "spef": str(s),
+            "settings": par.get("settings") or {"CLOCK_PERIOD": par.get("clock_period_ns")},
+            "def_mb": round(d.stat().st_size / 1e6, 1), "spef_mb": round(s.stat().st_size / 1e6, 1)}
 
 
 def _one(r: dict) -> dict:
