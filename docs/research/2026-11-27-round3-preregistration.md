@@ -260,3 +260,44 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
 - 2026-11-29 — **P2-H3 killed (reversed)** (`2026-11-29-trackP2-H3-results.md`). Retrained models reproduce P2
   exactly. The cell − node_pe current-MAE gap shrinks with macro count: ρ = +0.8, m4 − m0 +0.47 [+0.20, +0.74].
   Block sensitivity analysis: same call. cell still beats node_pe at every m.
+- 2026-11-29 — **Amendment 4 (exploratory, no hypotheses, no kill criteria): why the face gain shrinks with
+  macros.** Choices fixed before any number is computed (code `chiptdl/pdn_explore.py`). Data: the 12 macro runs and
+  the saved P2-H3 predictions (`data/preds/p2_macro`, 5 seeds). No model is retrained. Everything here is labelled
+  **exploratory**: it can suggest which reading to test, and cannot support or kill one.
+  - Two readings of the P2-H3 reversal. (R1) The face gain comes from a regular mesh, which macros break up. (R2) The
+    strap-level base is already less wrong near macros, which leaves less residual to correct.
+  - **E1, base error by region.** Each branch is assigned by its midpoint (in projection) and each node by its
+    position. Regions come from the hard-macro footprints in the run's DEF (`pdn_train.macro_rects`): *inside*;
+    *ring* (0–10 µm outside); *far* (> 10 µm). Reported per region: strap_base current and drop error (Track P
+    normalisation: % of max |I| and of max drop); cell and node_pe current error; the gain = node_pe error − cell
+    error (positive = faces help); and the relative gain = gain / base current error. **At m = 0** there is no
+    macro, so each of the 9 macro layouts' footprints is laid over the m = 0 layout ("would-be" regions) and the
+    9 results are averaged.
+  - **E2, gain vs local mesh regularity**, per branch midpoint, radius 10 µm. Faces are recomputed by the P2 code
+    (`pdn_complex.faces` with the same macro rectangles); the filled count must match the saved complex. Three
+    measures: (a) share of faces nearby that are filled; (b) distance to the nearest unfilled face's centroid (a
+    "hole"); "no hole" is its own class; (c) the coefficient of variation of nearby face areas, which is defined at
+    m = 0 too. Bins: (a) < 1 vs = 1; (b) [0, 10), [10, 20), [20, 40), ≥ 40 µm, none; (c) quartiles pooled over the
+    12 layouts. A pooled Spearman between per-branch gain and each measure is also reported, plus the gain by base
+    error decile (inside vs outside footprints).
+  - Intervals: bootstrap over layouts, then seeds, 1,000 draws (exploratory only).
+  - Reading guide, written now. R2 is favoured if base error is lower inside/near footprints than far from them
+    *and* the relative gain is similar across regions. R1 is favoured if the relative gain falls near holes or
+    irregular faces at matched base error, and falls with face-area irregularity at m = 0 as well. A mix, or
+    neither, is a possible outcome and will be reported as such.
+  - **E3, warm start (exploratory).** The exact system is Track P's `G_ff d = i_f`, solved by Track P's PCG
+    (`pdn_train.pcg`) to ‖r‖ ≤ 1e-8 ‖b‖, with Jacobi (primary) and ILU (drop_tol 1e-4, fill 10; secondary)
+    preconditioners. Starts: (a) zero; (b) strap_base; (c) cell = strap_base + residual (each of 5 seeds; median
+    reported). Reported per run: iterations, CG wall time (median of 3 repeats, setup excluded), the start's initial
+    relative residual, and the final error against `spsolve`. The time to produce each start is reported
+    separately: strap_base is timed. The cell forward pass cannot be timed because the retrained weights were not
+    saved; this is marked Not tested. Track P found that model warm starts *added* 13–25% Jacobi iterations on
+    ws16x16, so no speed-up is expected.
+  - **Proposed, not run: a strap-removal dose experiment for Die Studio** (a later confirmatory test). It is
+    designed so the two readings predict opposite signs. It is written up in `2026-11-29-amendment4-exploratory.md`.
+- 2026-11-29 — **Amendment 4 results (exploratory)** (`2026-11-29-amendment4-exploratory.md`). R2 (base already
+  right near macros) holds only inside footprints (≤ 2% of branches). The face gain falls with face-size irregularity,
+  at m = 0 too, which partly supports R1. It also halves far from macros, which suggests distribution shift (R3, not
+  pre-registered; no training layout has a macro). Warm start: at most −11% Jacobi iterations (+11% at m = 0), and
+  the direct solve is faster; no speed case. The strap-removal experiment is proposed, not run.
+- 2026-11-29 — **v2 replication pre-registration drafted, not approved** (`2026-11-29-v2-replication-preregistration.md`).
