@@ -55,8 +55,9 @@ HYPOTHESES = [
     {"id": "P2-H2", "track": "P2", "status": "supported", "note": "2026-11-28-trackP2-results.md",
      "claim": "Faces help the residual on every held-out design",
      "evidence": "cell beats node_pe and its scramble on current MAE and F1 on all 3 held-out designs. About half the gain (33-47%) survives the scramble; one layout per design."},
-    {"id": "P2-H3", "track": "P2", "status": "pending", "note": "2026-11-27-round3-preregistration.md",
-     "claim": "Faces help more with real macro holes", "evidence": "Amendment 3; real-macro designs requested from Die Studio, not yet arrived."},
+    {"id": "P2-H3", "track": "P2", "status": "killed", "note": "2026-11-29-trackP2-H3-results.md",
+     "claim": "Faces help more with real macro holes",
+     "evidence": "Reversed: on 12 Die Studio runs (0/1/2/4 macros x 3 placements) the cell - node_pe gap shrinks with macro count (rho +0.8; 4-vs-0 +0.47 [+0.20, +0.74]). Faces still win at every count."},
 ]
 
 
@@ -97,8 +98,12 @@ def _p2():
     infer = {k: float(np.median([s["infer_s"][key] for s in v["seeds"] if key in s.get("infer_s", {})]))
              for k, v in m["models"].items() if any(key in s.get("infer_s", {}) for s in v["seeds"])}
     b = {r["key"]: r for r in _load("data/pdn_base_index.json")}[key]
+    mac = _load("data/ci_p2_macro.json")
+    if mac:
+        mac = {"draws": mac["draws"], "h3": mac["layout"]["P2-H3"], "block_h3": mac["block"]["P2-H3"],
+               "sets": {k.split("|")[0]: v for k, v in mac["layout"]["sets"].items()}}
     return {"draws": c["draws"], "sets": c["sets"], "infer_s": infer, "base_s": b["total_s"],
-            "exact_s": _load("data/results_p_pcg.json")["exact_s"]}
+            "exact_s": _load("data/results_p_pcg.json")["exact_s"], "macro": mac}
 
 
 def _labels():

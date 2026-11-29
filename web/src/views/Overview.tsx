@@ -26,7 +26,7 @@ export function Overview({ s, go }: { s: Summary; go: (v: string) => void }) {
       <p>The short answer: <b>topology on its own does not win; topology on top of physics does.</b> On per-net parasitics, a gradient-boosted tree on hand features transfers best,
         and every Track A hypothesis was killed. On the power grid, pure learning was worse than predicting zero on the large arrays (Track P). Once the models learn only the residual
         on a cheap strap-level solve (Track P2), they cut held-out branch-current error about 3×, and the cell complex beats a matched node model and its own scramble on every
-        held-out design. About half of that face gain survives the scramble, so part of it comes from the architecture, not the topology. No learned model beats the exact solver on time.</p>
+        held-out design. About half of that face gain survives the scramble, so part of it comes from the architecture, not the topology, and on real macro designs the face gain shrinks as macros cut holes in the grid, the opposite of what was predicted. No learned model beats the exact solver on time.</p>
       {["A", "P", "P2"].map((t) => (
         <div key={t}>
           <h3>{TRACK[t]}</h3>

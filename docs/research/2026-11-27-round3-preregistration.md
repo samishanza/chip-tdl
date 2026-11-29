@@ -257,3 +257,6 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     reported as a sensitivity analysis and does not change the call.
   - Die Studio v2 pilot runs (set (a)) are not used for P2: they arrived after training, and Amendment 3 admitted
     them only "if they exist before training starts".
+- 2026-11-29 — **P2-H3 killed (reversed)** (`2026-11-29-trackP2-H3-results.md`). Retrained models reproduce P2
+  exactly. The cell − node_pe current-MAE gap shrinks with macro count: ρ = +0.8, m4 − m0 +0.47 [+0.20, +0.74].
+  Block sensitivity analysis: same call. cell still beats node_pe at every m.

@@ -7,7 +7,9 @@ export interface Summary {
   hypotheses: Hypothesis[];
   track_a: Record<string, { draws: number; sets: Record<string, SetResult> }>;
   track_p: { draws: number; sets: Record<string, SetResult>; "P-H2": Record<string, Record<string, { gap_by_k: number[]; spearman: number; k4_minus_k0: CI }>> };
-  track_p2: { draws: number; sets: Record<string, SetResult>; infer_s: Record<string, number>; base_s: number; exact_s: number } | null;
+  track_p2: { draws: number; sets: Record<string, SetResult>; infer_s: Record<string, number>; base_s: number; exact_s: number;
+    macro: { draws: number; sets: Record<string, SetResult>; h3: Record<string, { gap_by_m: number[]; spearman: number; m4_minus_m0: CI }>;
+      block_h3: Record<string, { gap_by_m: number[]; spearman: number; m4_minus_m0: CI }> } | null } | null;
   pcg: { design: string; free_nodes: number; exact_s: number; ilu_setup_s: number; iters: Record<string, number>;
          curves: Record<string, [number, number][]>; models: Record<string, { infer_s: number; drop_nmae_pct: number }>;
          warm: Record<string, Record<string, number>> } | null;

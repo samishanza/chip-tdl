@@ -56,7 +56,17 @@ export function TrackP2({ s }: { s: Summary }) {
         </table>
       </div>
       <h3>P2-H3 · real macro holes <StatusTag s={hyp("P2-H3").status} /></h3>
-      <p className="label">{hyp("P2-H3").evidence}</p>
+      <p className="label">{hyp("P2-H3").evidence} Supported would need the gap to fall with macro count (ρ ≤ −0.8 and a 4-vs-0 interval below 0).</p>
+      {tp.macro && (() => {
+        const mm = tp.macro, h = mm.h3[metric], counts = [0, 1, 2, 4];
+        return <>
+          <div className="card"><Forest title={`cell − node GNN + encodings by macro count: ${METRIC_LABEL[metric]}`} aBetter={hb ? "right" : "left"}
+            rows={counts.map((c) => { const r = mm.sets[`macro/m${c}`], v = r.gaps["cell-node_pe"][metric];
+              return { label: `${c} macro${c === 1 ? "" : "s"}`, sub: `${r.units} layouts`, pt: v[0], lo: v[1], hi: v[2], verdict: v[3] }; })} /></div>
+          <p className="label">Spearman ρ over macro count {h.spearman.toFixed(1)}; gap at 4 macros − gap at 0: {fmtNum(h.m4_minus_m0[0])} [{fmtNum(h.m4_minus_m0[1])}, {fmtNum(h.m4_minus_m0[2])}].
+            The three 0-macro layouts are identical, so that row carries seed variance only. With 20 µm blocks as units: {fmtNum(mm.block_h3[metric].m4_minus_m0[0])} [{fmtNum(mm.block_h3[metric].m4_minus_m0[1])}, {fmtNum(mm.block_h3[metric].m4_minus_m0[2])}].</p>
+        </>;
+      })()}
       <h3>Time on ws16x16 <Fid /></h3>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))" }}>
         <div className="card"><div className="label">Exact sparse solve</div><div style={{ color: "var(--ink)", fontSize: 18 }}>{tp.exact_s.toFixed(2)} s</div></div>
