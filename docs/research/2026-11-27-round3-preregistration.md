@@ -339,3 +339,30 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   81/81 tasks completed; statistics by `chiptdl.v2_stats --draws 2000` with no change to the pre-registered rules.
   C1–C5 all supported. The platform check (P2 cell seed 0 retrained on FarmShare) gave validation loss 0.155 against
   P2's 0.137; reported, not gating, and v2 numbers are compared only with v2 numbers.
+- 2026-11-29 — **Amendment 6: D3, routing blockages over plain logic (fixed before any Die Studio v2 data).** Under
+  the Amendment 5 rule, a met1–met3 blockage rectangle that interrupts rails over plain logic (no macro) **counts as a
+  hole**, exactly as a macro that removes rails does. This is not a new rule: Amendment 5 reads only the extracted
+  grid, so it cannot tell a blockage from a macro. The amendment states it and tests it. Tests
+  (`tests/test_beta1.py`, Tested, `.venv/bin/python -m pytest -q tests/test_beta1.py`, 133 passed):
+  - toy grid: met1 rails cut over one cell column → b1 = 1 (reason `missing_h`);
+  - v1 grid `dr_k0_p0` (no macro, b1 = 0): met1 rails removed over a 20 µm box → b1 = 1 (`missing_h`), planar_gap 0.
+- 2026-11-29 — **Source model for the Die Studio macro-dose v2 labels: OpenROAD's bump model.** Die Studio will run
+  PSM with its bump source model (280 µm bumps, as Die Studio states it) on the macro-dose v2 set. chip-tdl adopts the
+  same model for those labels:
+  - the source nodes are read from PSM's exported network (`write_pg_spice`), not re-derived, so chip-tdl and PSM use
+    the same sources by construction;
+  - per-node voltages come from an exact sparse solve of that network. Acceptance per run: worst drop within 1% of
+    PSM's, reported for every run; a run that fails is listed and excluded, not refit;
+  - the parser for the exported network is not written yet and needs one sample file from Die Studio.
+  The earlier Die Studio note gave PSM's default bump pitch as 140 µm; the 280 µm figure is recorded as Die Studio
+  states it, and the label is whatever PSM's exported sources are. The v2 replication keeps P2's labels (every
+  top-layer VDD pin at 1.8 V) unchanged. Round-3 labels are unchanged.
+- 2026-11-29 — **Strap-removal set: what Amendment 5 calls it depends on what is removed (check, Tested).** A request
+  to relabel the set as a mesh-regularity test (larger filled faces, no holes) was checked on the v1 grid `dr_k0_p0`
+  before relabelling (`pytest tests/test_beta1.py -k v1_grid_cuts`):
+  - removing **one met4 segment between two adjacent met5 crossings**, the design sent to Die Studio, gives **b1 = 6**:
+    the rest of that strap's line crosses the merged faces (`missing_v`). That is a hole test;
+  - removing the **whole met4 strap** die-wide gives b1 = 0: larger filled faces, a mesh-regularity test.
+  The label is therefore not changed until the removal type is confirmed. If Die Studio removes segments, the set
+  stays a hole test; if it removes whole straps, it becomes a mesh-regularity (uneven face size) test. Either way the
+  analysis stays exploratory.
