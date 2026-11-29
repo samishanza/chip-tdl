@@ -138,7 +138,7 @@ def read_instance_power(path):
 def build(def_path, power_path, macros, net="VDD", snap=1e-3):
     """macros: {cell master: Macro} for widths and heights (chiptdl.layout.read_lef)."""
     wires, vias, vdefs, pins, comps, _ = read_def_pdn(def_path, net)
-    power = read_instance_power(power_path)
+    power = read_instance_power(power_path) if power_path else {}  # no power file: topology only (no taps)
     key = lambda l, x, y: (LAYERS.index(l), round(x / snap), round(y / snap))
     idx: dict = {}
 

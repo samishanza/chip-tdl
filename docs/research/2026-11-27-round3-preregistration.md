@@ -301,3 +301,37 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   pre-registered; no training layout has a macro). Warm start: at most −11% Jacobi iterations (+11% at m = 0), and
   the direct solve is faster; no speed case. The strap-removal experiment is proposed, not run.
 - 2026-11-29 — **v2 replication pre-registration drafted, not approved** (`2026-11-29-v2-replication-preregistration.md`).
+- 2026-11-29 — **Amendment 5: the v2 hole rule, fixed before any Die Studio v2 or strap-removal data exists.**
+  Code `chiptdl/beta1.py` (rule id `v2-minimal-cell-2026-11-29`), tests `tests/test_beta1.py`, and v1 values
+  `tests/fixtures/beta1_v1.json`, which hold all 122 v1 runs.
+  - b1 is computed from the extracted power-grid topology alone. No macro footprint, LEF obstruction or design intent
+    is read. A face of the planar projection is **filled** only if it is a minimal mesh cell bounded by intact straps:
+    a rectangle that no lattice line (any y carrying a horizontal wire, any x carrying a vertical wire) passes
+    strictly inside. Every other cycle is a hole: b1 = (E − V + b0) − #filled. A macro cutout and a power-grid cut
+    rectangle (Die Studio arm b) are treated identically, and so are a cutout in mid-die and one against the core edge.
+  - One variant was rejected while writing the rule. It counted a line only if its wire continued on both sides of
+    the face. That variant leaves faces over a macro filled when the macro abuts the core edge (cim16x4: 6 holes vs
+    24), so the result would depend on position.
+  - **v1 values under this rule:** 0 on every design with no macro (110 runs and the 3 dr_k0 runs). cim16x4: 24 (old
+    rule 4). dr_k1: 30–36; dr_k2: 60–72; dr_k4: 120–144. Every old-rule hole is also a v2 hole. Computed after the
+    P2-H3 results; this does not change the P2-H3 call, which was registered on macro count.
+  - The CLI (`python -m chiptdl.beta1 --def <DEF> [--power …]`) gives the same b1 with or without cell taps, so Die
+    Studio can compute it at generation time from `2_floorplan`.
+  - The rule applies to every v2 and strap-removal analysis. The P2 complexes used in round 3 keep the old fill rule;
+    they are not rebuilt.
+- 2026-11-29 — **Strap-removal set requested from Die Studio (exploratory analysis).** The design is the one in
+  `2026-11-29-amendment4-exploratory.md` (24 runs, 2 bases × s ∈ {0, 1, 2, 4} × 3 locations, placement fixed,
+  PSM + die_extract only). The "gap rule" there is replaced by the Amendment 5 rule. The training-with-holes arm is
+  included: frozen P2 config; strap-removed layouts of one base are added to training, and testing is on the other
+  base. Labelled **exploratory**.
+- 2026-11-29 — **Power-source model: change pending.** Die Studio reports that OpenROAD PSM defaults to
+  `-source_type BUMPS` (140 µm pitch), while chip-tdl holds every top-layer VDD pin node at 1.8 V. This is the likely
+  cause of the −3.5% to +13% worst-drop gap. Die Studio will measure it on the 12 v1 ODBs. chip-tdl then adopts the
+  agreed source model for all v2 and strap-removal labels and records it here. Round-3 labels are not changed. Per-node
+  voltages for Die Studio v2 come from an exact solve of PSM's exported network (`write_pg_spice`), checked against
+  PSM's terminal voltages.
+- 2026-11-29 — **v2 replication pre-registration approved** with the user's decisions
+  (`2026-11-29-v2-replication-preregistration.md`): Option B (P2's roles) is confirmatory and Option A is secondary
+  with no claims; held-out designs remain the same 3 layouts. Minimum effects: −0.25 pp for the learned correction;
+  −0.15 pp and +0.02 F1 for faces. Runs on FarmShare. Weights, configs and seeds are saved for every model. Packages
+  are pinned (`requirements-v2.lock`) and not upgraded until v2 is done.

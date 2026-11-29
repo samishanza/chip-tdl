@@ -31,6 +31,7 @@ class Complex:
     faces: list = field(default_factory=list)  # list of (edge ids, signs)
     face_cent: np.ndarray | None = None  # (F, 2)
     face_area: np.ndarray | None = None
+    face_bbox: np.ndarray | None = None  # (F, 4) x1, y1, x2, y2 of the boundary in projection
     face_layers: np.ndarray | None = None  # (F, 5) boundary layer one-hot
     filled: np.ndarray | None = None  # (F,) bool
     planar_gap: int = 0
@@ -114,7 +115,7 @@ def faces(p: pdn.PDN, macros_rects=(), snap=1e-3) -> Complex:
 
     seen = np.zeros(H, bool)
     cx = Complex(p)
-    cents, areas, lays, fill = [], [], [], []
+    cents, areas, lays, fill, boxes = [], [], [], [], []
     n_bounded = 0
     for h0 in range(H):
         if seen[h0]:
@@ -161,8 +162,10 @@ def faces(p: pdn.PDN, macros_rects=(), snap=1e-3) -> Complex:
                 f = False
         cx.faces.append((es, np.fromiter(coef.values(), np.int64)))
         cents.append(c_), areas.append(a), lays.append(layer_hot), fill.append(f)
+        boxes.append((*pts.min(0), *pts.max(0)))
     cx.face_cent = np.array(cents).reshape(-1, 2)
     cx.face_area = np.array(areas)
+    cx.face_bbox = np.array(boxes, float).reshape(-1, 4)
     cx.face_layers = np.array(lays).reshape(-1, 5)
     cx.filled = np.array(fill, bool)
     b0, _ = pdn.components(p)
