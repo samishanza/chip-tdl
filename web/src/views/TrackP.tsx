@@ -4,6 +4,7 @@ import { Forest, type ForestRow } from "../components/Forest";
 import { Fid, Seg, StatusTag, fmtNum, niceTicks, useTip, useWidth } from "../components/ui";
 
 const METRICS = ["cur_nmae_pct", "cur_top10_f1", "drop_nmae_pct", "hot_top10_f1"];
+const TP_MODELS = ["node", "node_pe", "cell", "cell_scr"];  // Track P models only (MODEL_LABEL also names P2's)
 const GAPS: [string, string][] = [["cell-node_pe", "vs node GNN + encodings"], ["cell-cell_scr", "vs scrambled faces"], ["cell-node", "vs node GNN"]];
 
 function GapByK({ pts, title, rho }: { pts: number[]; title: string; rho: number }) {
@@ -88,8 +89,8 @@ export function TrackP({ s }: { s: Summary }) {
       <h3>Model scores at k = {k} <Fid kind="predicted" /></h3>
       <div style={{ overflowX: "auto" }}>
         <table>
-          <thead><tr><th>Design</th>{Object.keys(MODEL_LABEL).map((m) => <th key={m}>{MODEL_LABEL[m]}</th>)}</tr></thead>
-          <tbody>{sets.map((st) => <tr key={st}><td>{DESIGN_LABEL(st)}</td>{Object.keys(MODEL_LABEL).map((m) => {
+          <thead><tr><th>Design</th>{TP_MODELS.map((m) => <th key={m}>{MODEL_LABEL[m]}</th>)}</tr></thead>
+          <tbody>{sets.map((st) => <tr key={st}><td>{DESIGN_LABEL(st)}</td>{TP_MODELS.map((m) => {
             const v = tp.sets[`${st}|k${k}`].models[m][metric];
             return <td key={m} className="num">{fmtNum(v[0])} <span className="label">[{fmtNum(v[1])}, {fmtNum(v[2])}]</span></td>;
           })}</tr>)}</tbody>

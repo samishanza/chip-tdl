@@ -12,6 +12,6 @@
 | TopoModelX | MIT | Read for layer design (combinatorial-complex message passing); no code copied |
 | scikit-learn | BSD-3-Clause | gradient-boosted tree baseline (HistGradientBoostingRegressor), round 3 |
 | React, react-dom 18.3.1 | MIT | web viewer (`web/`) |
-| Vite 6.4.1, @vitejs/plugin-react 4.7.0 | MIT | web viewer build |
+| Vite 6.4.6 (was 6.4.1; upgraded 2026-11-30), @vitejs/plugin-react 4.7.0 | MIT | web viewer build |
 | TypeScript 5.6.3 | Apache-2.0 | web viewer type-check |
 | Die Studio frontend (`external/die-studio/frontend`) | same author | `web/` reuses its shell layout, dark theme and fidelity-tag idea; no code is imported at runtime |
