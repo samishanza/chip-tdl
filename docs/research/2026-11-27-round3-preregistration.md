@@ -481,3 +481,75 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     chip-tdl's DEF extraction has no pin wire: the vias over the macro land on isolated met4 nodes. Whether the pin
     shape joins the label grid, and whether β₁ (Amendment 5) is computed with or without it, is a decision still to
     be made and recorded here.
+- 2026-11-29 — **Amendment 9: hard-macro power pins in the label grid; the three failing runs; current-attachment
+  diagnostic; GitHub-export sample; cim16x4 sensitivity plan.** Decided by the author on 2026-11-29, before any label
+  with macro current, any GitHub-run export or the cim16x4 export exists.
+  - **Macro pins (label definition, all labels built from now on).** Each POWER pin rectangle of a hard macro (LEF
+    CLASS BLOCK) on a routing layer becomes a wire on that layer in the label grid: centre line along the long side,
+    width the short side, resistance as any wire of that layer (met4: 0.0504 Ω/sq). DEF vias landing on it split it.
+    The macro's current I = P / VDD (OpenROAD `report_power`, die_extract) is drawn at the pin rectangle's centre. This
+    matches how PSM models the pin. Code: `pdn.build(..., macro_pins=True)`, `chiptdl.pdn_dataset --macro-pins`;
+    pin pieces are flagged (`PDN.pin`, saved as `pin`). The default `macro_pins=False` reproduces every existing label
+    exactly (Tested, `tests/test_macro_pin.py`).
+  - **β₁ stays on the DEF power wiring, without the pin** (Amendment 5's rule, `chiptdl/beta1.py`, builds without
+    pins). Reason: the pin is a cell's own geometry, not part of the routed grid. Joining it adds cycles over the macro
+    (4 per CIM macro: label-network cycle rank 1,944 → 1,948 on dr_k1_p0 and 1,470 → 1,486 on dr_k4_p1, which has four
+    macros). Those would count as holes or regularity changes that come from the macro library, not from the grid,
+    and they would change the committed Amendment 5 hole counts. A label's `b1_skeleton` is computed without the pin
+    pieces (`pdn.without_pins`, tested equal to the no-pin build). The difference is recorded: **label network =
+    grid + pin; β₁ network = grid only.**
+    - Check on dr_k1_p0 and dr_k4_p1 (Tested, scratch script, numbers in this entry): with the pin, the unattached
+      current falls from 0.111 / 0.446 mA to 0 (to 3e-11 A). The worst drop is unchanged (131.374, 95.222 µV), and the
+      largest pin-piece current is 0.0997 mA. Against PSM with vias and pin links restored (see the diagnostic
+      below), the ratio is 0.9992 and 0.9999.
+  - **The three failing v1 runs** (dr_k1_p1, dr_k2_p1, dr_k4_p0) are excluded from new analyses, as Amendment 8 set.
+    The diagnostic below does not reinstate them.
+  - **Current-attachment diagnostic (no label changed).** Tested: `PYTHONPATH=. .venv/bin/python
+    scripts/diag_pin_attachment.py`, output in `data/diag_pin_attachment.json`.
+    - *Label side.* All 439 standard cells in the SKY130 HD LEF have a met1 VPWR pin spanning the full cell width,
+      centred on the cell. Drawing current at the pin position is therefore identical to the existing labels (cell
+      centre on the rail). In PSM's export, every sink's ITermNode is also at the cell centre (5,623 of 5,623 on
+      dr_k0_p0).
+    - *Reference side.* The difference is in how PSM links the pin to met1. Each ITermNode joins the nearest existing
+      met1 node by 1 mΩ, which is snapped like the vias: median 0.92 µm, max 1.61 µm away, for about half the links.
+      With those links also moved back to the rail at the pin position (`pdn_validate.restore(..., iterms=True)`,
+      tested on a toy network), on top of Amendment 8's via restore:
+
+      | run | raw | vias restored (Amendment 8) | vias + pin links |
+      |---|---|---|---|
+      | dr_k0_p0 | 1.0600 | 0.9982 | 0.9958 |
+      | dr_k0_p1 | 1.0600 | 0.9982 | 0.9958 |
+      | dr_k0_p2 | 1.0600 | 0.9982 | 0.9958 |
+      | dr_k1_p0 | 1.0280 | 0.9985 | 0.9992 |
+      | dr_k1_p1 | 0.9987 | 0.9825 (fail) | 0.9938 |
+      | dr_k1_p2 | 0.9977 | 0.9948 | 0.9978 |
+      | dr_k2_p0 | 0.9651 | 0.9952 | 0.9960 |
+      | dr_k2_p1 | 0.9955 | 0.9820 (fail) | 0.9946 |
+      | dr_k2_p2 | 1.0700 | 0.9957 | 0.9960 |
+      | dr_k4_p0 | 1.0188 | 1.0114 (fail) | 0.9965 |
+      | dr_k4_p1 | 1.1306 | 0.9939 | 0.9999 |
+      | dr_k4_p2 | 1.0850 | 0.9957 | 0.9969 |
+
+      **All 12 pass the 1% gate (0.9938–0.9999).** Per run, 2,764–3,908 links find no rail piece at the pin position;
+      on dr_k1_p1 those carry 16 sinks and 0.8% of the current (they sit 0.31 µm off the rail centre line), and they
+      are left as PSM put them.
+  - **GitHub-run exports: a sample first.** The frame is the 549 runs of `data/v2/index.json`, which include P2's
+    runs. Stratified, seed 20261129, 30 runs: all four one-layout designs (cim16x4 first, then ws8x8, ws16x16,
+    array4x4), then the families in proportion (mac8 15, ws2x2 4, ws3x3 4, ws4x4 3). The list was drawn before any
+    export: `.venv/bin/python scripts/github_export_sample.py` → `docs/research/2026-11-29-github-export-sample.json`.
+    - **The sample fails if any sampled run fails the 1% gate**, under the reference in force when the exports arrive
+      (Amendment 8, or Amendment 10 if adopted; both ratios and the raw ratio are reported). Then all 549 are
+      requested. If it passes, the other 519 are not exported.
+    - No P2 or v2 verdict is revised by the sample result. A revision would need its own amendment.
+  - **cim16x4 sensitivity analysis** (pre-registered here and in
+    `2026-11-29-v2-replication-preregistration.md`, "Addendum: cim16x4 macro-current sensitivity"). The v2
+    confirmatory analysis stands as pre-registered and C5 is not re-judged.
+- 2026-11-29 — **Amendment 10 (PROPOSED, not adopted; awaiting the author's approval): the validation reference also
+  restores PSM's cell-pin links.** Amendment 8's reference moves PSM's vias back to their DEF positions. Under this
+  proposal it would also move each ITermNode → met1 link back to the rail at the pin position, for all future
+  validation (strap-removal, macro-dose v2, the GitHub sample).
+  - Reason: the link snap is the same PSM discretisation as the via snap, and with both restored all 12 v1 runs pass
+    (Amendment 9 diagnostic).
+  - **Effect on labels, P2 included: none.** The labels already draw current at the pin position (all 439 cells'
+    pins are centred), so no label changes. Only the reference changes. P2 verdicts are not revised. The three runs
+    stay excluded.

@@ -1,0 +1,207 @@
+{
+ "seed": 20261129,
+ "frame": "data/v2/index.json",
+ "frame_runs": 549,
+ "allocation": {
+  "cim16x4": 1,
+  "ws8x8": 1,
+  "ws16x16": 1,
+  "array4x4": 1,
+  "mac8": 15,
+  "ws2x2": 4,
+  "ws3x3": 4,
+  "ws4x4": 3
+ },
+ "family_sizes": {
+  "mac8": 328,
+  "array4x4": 1,
+  "ws4x4": 56,
+  "ws8x8": 1,
+  "ws16x16": 1,
+  "cim16x4": 1,
+  "ws3x3": 84,
+  "ws2x2": 77
+ },
+ "sample": [
+  {
+   "run": "45980869012",
+   "design": "cim16x4",
+   "stratum": "cim16x4",
+   "def": "/Users/shanzasami/die-studio/runs/github/45980869012/20261127T102214Z-cim16x4-sky130/orfs/results/sky130hd/cim16x4/base/6_final.def"
+  },
+  {
+   "run": "45939800362",
+   "design": "ws8x8",
+   "stratum": "ws8x8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45939800362/20261127T042737Z-ws8x8-sky130/orfs/results/sky130hd/ws8x8/base/6_final.def"
+  },
+  {
+   "run": "45949646942",
+   "design": "ws16x16",
+   "stratum": "ws16x16",
+   "def": "/Users/shanzasami/die-studio/runs/github/45949646942/20261127T060848Z-ws16x16-sky130/orfs/results/sky130hd/ws16x16/base/6_final.def"
+  },
+  {
+   "run": "45937713085",
+   "design": "array4x4",
+   "stratum": "array4x4",
+   "def": "/Users/shanzasami/die-studio/runs/github/45937713085/20261127T040750Z-array4x4-sky130/orfs/results/sky130hd/array4x4/base/6_final.def"
+  },
+  {
+   "run": "45973956607__20261127T093056Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45973956607/20261127T093056Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45980962676__20261127T102313Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45980962676/20261127T102313Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45980962676__20261127T102615Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45980962676/20261127T102615Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45981103816__20261127T102646Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45981103816/20261127T102646Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45981322939__20261127T102737Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45981322939/20261127T102737Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45982464401__20261127T103211Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45982464401/20261127T103211Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45982666594__20261127T103923Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45982666594/20261127T103923Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45982928489__20261127T103811Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45982928489/20261127T103811Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45983955662__20261127T104209Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45983955662/20261127T104209Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45984200981__20261127T104758Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45984200981/20261127T104758Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45984481252__20261127T104959Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45984481252/20261127T104959Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45985016084__20261127T105239Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45985016084/20261127T105239Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45985315899__20261127T105505Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45985315899/20261127T105505Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45985540823__20261127T110012Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45985540823/20261127T110012Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45987970440__20261127T111554Z-mac8-sky130",
+   "design": "mac8",
+   "stratum": "mac8",
+   "def": "/Users/shanzasami/die-studio/runs/github/45987970440/20261127T111554Z-mac8-sky130/orfs/results/sky130hd/mac8/base/6_final.def"
+  },
+  {
+   "run": "45996696235__20261127T121700Z-ws2x2-sky130",
+   "design": "ws2x2",
+   "stratum": "ws2x2",
+   "def": "/Users/shanzasami/die-studio/runs/github/45996696235/20261127T121700Z-ws2x2-sky130/orfs/results/sky130hd/ws2x2/base/6_final.def"
+  },
+  {
+   "run": "46000886217__20261127T125248Z-ws2x2-sky130",
+   "design": "ws2x2",
+   "stratum": "ws2x2",
+   "def": "/Users/shanzasami/die-studio/runs/github/46000886217/20261127T125248Z-ws2x2-sky130/orfs/results/sky130hd/ws2x2/base/6_final.def"
+  },
+  {
+   "run": "46001344825__20261127T124840Z-ws2x2-sky130",
+   "design": "ws2x2",
+   "stratum": "ws2x2",
+   "def": "/Users/shanzasami/die-studio/runs/github/46001344825/20261127T124840Z-ws2x2-sky130/orfs/results/sky130hd/ws2x2/base/6_final.def"
+  },
+  {
+   "run": "46006537892",
+   "design": "ws2x2",
+   "stratum": "ws2x2",
+   "def": "/Users/shanzasami/die-studio/runs/github/46006537892/20261127T132541Z-ws2x2-sky130/orfs/results/sky130hd/ws2x2/base/6_final.def"
+  },
+  {
+   "run": "45996623994__20261127T122000Z-ws3x3-sky130",
+   "design": "ws3x3",
+   "stratum": "ws3x3",
+   "def": "/Users/shanzasami/die-studio/runs/github/45996623994/20261127T122000Z-ws3x3-sky130/orfs/results/sky130hd/ws3x3/base/6_final.def"
+  },
+  {
+   "run": "46003074365__20261127T130516Z-ws3x3-sky130",
+   "design": "ws3x3",
+   "stratum": "ws3x3",
+   "def": "/Users/shanzasami/die-studio/runs/github/46003074365/20261127T130516Z-ws3x3-sky130/orfs/results/sky130hd/ws3x3/base/6_final.def"
+  },
+  {
+   "run": "46003144688__20261127T131010Z-ws3x3-sky130",
+   "design": "ws3x3",
+   "stratum": "ws3x3",
+   "def": "/Users/shanzasami/die-studio/runs/github/46003144688/20261127T131010Z-ws3x3-sky130/orfs/results/sky130hd/ws3x3/base/6_final.def"
+  },
+  {
+   "run": "46006368354__20261127T132410Z-ws3x3-sky130",
+   "design": "ws3x3",
+   "stratum": "ws3x3",
+   "def": "/Users/shanzasami/die-studio/runs/github/46006368354/20261127T132410Z-ws3x3-sky130/orfs/results/sky130hd/ws3x3/base/6_final.def"
+  },
+  {
+   "run": "45996767994__20261127T123311Z-ws4x4-sky130",
+   "design": "ws4x4",
+   "stratum": "ws4x4",
+   "def": "/Users/shanzasami/die-studio/runs/github/45996767994/20261127T123311Z-ws4x4-sky130/orfs/results/sky130hd/ws4x4/base/6_final.def"
+  },
+  {
+   "run": "45996835251__20261127T121639Z-ws4x4-sky130",
+   "design": "ws4x4",
+   "stratum": "ws4x4",
+   "def": "/Users/shanzasami/die-studio/runs/github/45996835251/20261127T121639Z-ws4x4-sky130/orfs/results/sky130hd/ws4x4/base/6_final.def"
+  },
+  {
+   "run": "46008929973",
+   "design": "ws4x4",
+   "stratum": "ws4x4",
+   "def": "/Users/shanzasami/die-studio/runs/github/46008929973/20261127T134414Z-ws4x4-sky130/orfs/results/sky130hd/ws4x4/base/6_final.def"
+  }
+ ]
+}

@@ -23,10 +23,12 @@ class Macro:
     h: float
     pins: dict[str, tuple[float, float]] = field(default_factory=dict)  # signal pin -> centre (um, cell frame)
     obs_layers: set = field(default_factory=set)  # routing layers obstructed inside the macro (LEF OBS)
+    supply: dict[str, tuple[str, list]] = field(default_factory=dict)  # POWER/GROUND pin -> (use, [(layer, x1, y1, x2, y2)]), all ports, cell frame
 
 
 def read_lef(*paths: str | Path) -> dict[str, Macro]:
-    """MACRO class, SIZE and, per signal pin, the area-weighted centre of its first PORT's rectangles."""
+    """MACRO class, SIZE, per signal pin the area-weighted centre of its first PORT's rectangles, and per POWER/GROUND
+    pin every rectangle of every PORT (Amendment 9: a hard macro's power pin enters the label grid)."""
     out: dict[str, Macro] = {}
     for p in paths:
         p = Path(p)
@@ -34,6 +36,8 @@ def read_lef(*paths: str | Path) -> dict[str, Macro]:
         m = pin = None
         use = "SIGNAL"
         rects: list[tuple[float, float, float]] = []
+        srects: list = []
+        slayer = None
         in_port = done_port = in_obs = False
         for raw in text.splitlines():
             f = raw.split()
@@ -58,15 +62,19 @@ def read_lef(*paths: str | Path) -> dict[str, Macro]:
                 elif k == "SIZE" and len(f) >= 4:
                     m.w, m.h = float(f[1]), float(f[3])
                 elif k == "PIN" and len(f) > 1:
-                    pin, use, rects, in_port, done_port = f[1], "SIGNAL", [], False, False
+                    pin, use, rects, in_port, done_port, srects = f[1], "SIGNAL", [], False, False, []
                 elif k == "END" and len(f) > 1 and f[1] == m.name:
                     out[m.name] = m
                     m = None
                 continue
+            if k == "RECT" and slayer is not None and len(f) >= 5:  # every port, for supply pins
+                srects.append((slayer,) + tuple(map(float, f[1:5])))
             if k == "USE":
                 use = f[1].rstrip(";")
             elif k == "PORT":
-                in_port = not done_port
+                in_port, slayer = not done_port, None
+            elif k == "LAYER" and len(f) > 1:
+                slayer = f[1].rstrip(";")
             elif k == "RECT" and in_port:
                 x1, y1, x2, y2 = map(float, f[1:5])
                 a = max((x2 - x1) * (y2 - y1), 1e-6)
@@ -74,12 +82,21 @@ def read_lef(*paths: str | Path) -> dict[str, Macro]:
             elif k == "END" and len(f) == 1 and in_port:
                 in_port, done_port = False, True
             elif k == "END" and len(f) > 1 and f[1] == pin:
+                if use in ("POWER", "GROUND") and srects:
+                    m.supply[pin] = (use, srects)
                 if use in ("SIGNAL", "CLOCK") and rects:
                     r = np.array(rects)
                     m.pins[pin] = (float((r[:, 0] * r[:, 2]).sum() / r[:, 2].sum()),
                                    float((r[:, 1] * r[:, 2]).sum() / r[:, 2].sum()))
                 pin = None
     return out
+
+
+def place_rect(x: float, y: float, orient: str, mac: Macro, x1: float, y1: float, x2: float, y2: float):
+    """A cell-frame rectangle in die coordinates (both corners through place_pin)."""
+    ax, ay = place_pin(x, y, orient, mac, x1, y1)
+    bx, by = place_pin(x, y, orient, mac, x2, y2)
+    return min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)
 
 
 def place_pin(x: float, y: float, orient: str, mac: Macro, px: float, py: float) -> tuple[float, float]:

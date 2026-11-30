@@ -49,6 +49,7 @@ class PDN:
     src: np.ndarray  # (V,) bool, held at VDD
     drop: np.ndarray | None = None  # (V,) V
     cur: np.ndarray | None = None  # (E,) A, positive from edges[:,0] to edges[:,1]
+    pin: np.ndarray | None = None  # (E,) bool, piece of a hard macro's power pin (macro_pins=True); never in beta_1
 
 
 def _open(p):
@@ -135,10 +136,39 @@ def read_instance_power(path):
     return out
 
 
-def build(def_path, power_path, macros, net="VDD", snap=1e-3):
-    """macros: {cell master: Macro} for widths and heights (chiptdl.layout.read_lef)."""
+def build(def_path, power_path, macros, net="VDD", snap=1e-3, macro_pins=False):
+    """macros: {cell master: Macro} for widths and heights (chiptdl.layout.read_lef).
+
+    macro_pins=False (every label built before Amendment 9, and every beta_1): a hard macro (LEF CLASS BLOCK) is not
+    connected and its current is dropped. macro_pins=True (Amendment 9, all labels built from now on): each of the
+    macro's POWER pin rectangles on a routing layer becomes a wire on that layer (centre line along the long side, width
+    the short side, R as any wire of that layer), DEF vias landing on it split it, and the macro's current I = P / VDD
+    is drawn at the centre of its pin, split over its rectangles by length. This is how OpenROAD PSM models a macro pin
+    (Die Studio, 2026-11-29). Pin pieces are flagged in `pin`."""
     wires, vias, vdefs, pins, comps, _ = read_def_pdn(def_path, net)
     power = read_instance_power(power_path) if power_path else {}  # no power file: topology only (no taps)
+    use = "POWER" if net == "VDD" else "GROUND"
+    n_grid = len(wires)
+    macro_taps = []  # (layer, x, y, amps) at pin-rectangle centres
+    if macro_pins:
+        from chiptdl.layout import place_rect
+        for inst, (mac, x, y, orient) in comps.items():
+            m = macros.get(mac)
+            if m is None or not m.cls.upper().startswith("BLOCK"):
+                continue
+            rects = [r for u, rs in m.supply.values() if u == use for r in rs if r[0] in LAYERS]
+            if not rects:
+                continue
+            placed = [(l,) + place_rect(x, y, orient, m, *r) for l, *r in rects]
+            lens = np.array([max(b - a, d - c) for _, a, c, b, d in placed])
+            amps = power.get(inst, 0.0) / VDD
+            for (l, xa, ya, xb, yb), L in zip(placed, lens):
+                if xb - xa >= yb - ya:
+                    wires.append((l, yb - ya, xa, (ya + yb) / 2, xb, (ya + yb) / 2))
+                else:
+                    wires.append((l, xb - xa, (xa + xb) / 2, ya, (xa + xb) / 2, yb))
+                if amps > 0:
+                    macro_taps.append((l, (xa + xb) / 2, (ya + yb) / 2, amps * L / lens.sum()))
     key = lambda l, x, y: (LAYERS.index(l), round(x / snap), round(y / snap))
     idx: dict = {}
 
@@ -180,7 +210,7 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
             continue
         m = macros[mac]
         if m.cls.upper().startswith("BLOCK"):
-            continue  # hard macros have their own grid connection; not modelled (reported as dropped power)
+            continue  # hard macro: modelled through its power pin when macro_pins=True, else dropped (reported)
         w_, h_ = (m.h, m.w) if orient in ("E", "W", "FE", "FW") else (m.w, m.h)
         cx, cy = x + w_ / 2, y + h_ / 2
         cand = [rails[j] for j in np.argsort(np.abs(rail_y - cy))[:3]]
@@ -193,7 +223,13 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
         if best is None:
             continue
         on_wire[best[0]].append((cx, best[1]))
-        taps.append((cx, best[1], p / VDD))
+        taps.append(("met1", cx, best[1], p / VDD))
+    for l, x, y, a_ in macro_taps:
+        for i in wires_at(l, x, y):
+            if i >= n_grid:
+                on_wire[i].append((x, y))
+        taps.append((l, x, y, a_))
+    edge_pin = []
     for i, (l, w, x1, y1, x2, y2) in enumerate(wires):
         horiz = abs(y1 - y2) < abs(x1 - x2)
         pts = {(x1, y1), (x2, y2)} | {(x, y) for x, y in on_wire[i]}
@@ -207,20 +243,20 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
             if L < snap:
                 continue
             edges.append((node(l, ax, ay), node(l, bx, by))), g.append(w / (RPERSQ[l] * L)), kind.append(LAYERS.index(l))
-            length.append(L), width.append(w)
+            length.append(L), width.append(w), edge_pin.append(i >= n_grid)
         # a via landing projected onto the centre line must connect to its own (off-centre) node
         for x, y in on_wire[i]:
             c = (x, y1) if horiz else (x1, y)
             if key(l, x, y) != key(l, *c) and key(l, x, y) in idx:
                 edges.append((node(l, *c), idx[key(l, x, y)])), g.append(1e6), kind.append(LAYERS.index(l))
-                length.append(0.0), width.append(w)
+                length.append(0.0), width.append(w), edge_pin.append(i >= n_grid)
     V = len(idx)
     nodes = np.zeros((V, 3))
     for (li, xi, yi), j in idx.items():
         nodes[j] = (li, xi * snap, yi * snap)
     inj = np.zeros(V)
-    for x, y, i_a in taps:
-        inj[idx[key("met1", x, y)]] += i_a
+    for l, x, y, i_a in taps:
+        inj[idx[key(l, x, y)]] += i_a
     src = np.zeros(V, bool)
     for l, xa, ya, xb, yb in pins:
         li = LAYERS.index(l)
@@ -229,6 +265,7 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
     e = np.array(edges, dtype=np.int64).reshape(-1, 2)
     e.sort(1)
     g, kind, length, width = np.array(g), np.array(kind), np.array(length), np.array(width)
+    pin = np.r_[np.zeros(len(e) - len(edge_pin), bool), np.array(edge_pin, bool)]  # vias come first, never pins
     # parallel branches (e.g. the same via listed twice in DEF) merge into one: conductances add, the solution is
     # unchanged, and no spurious 2-cycle enters the cycle space
     u, first, inv = np.unique(e, axis=0, return_index=True, return_inverse=True)
@@ -236,9 +273,24 @@ def build(def_path, power_path, macros, net="VDD", snap=1e-3):
     if len(u) < len(e):
         g = np.bincount(inv, g, len(u))
         width = np.where(kind[first] >= 5, np.bincount(inv, width, len(u)), width[first])
-        e, kind, length = u, kind[first], length[first]
+        e, kind, length, pin = u, kind[first], length[first], pin[first]
     dropped = sum(power.values()) / VDD - inj.sum()
-    return PDN(net, nodes, e, g, kind, length, width, inj, src), dropped
+    return PDN(net, nodes, e, g, kind, length, width, inj, src, pin=pin if macro_pins else None), dropped
+
+
+def without_pins(p: PDN) -> PDN:
+    """The grid without hard-macro power-pin pieces, and without nodes left with no branch: the network beta_1 is
+    computed on (Amendment 9). Equal in topology to the build with macro_pins=False."""
+    if p.pin is None or not p.pin.any():
+        return p
+    keep_e = ~p.pin
+    e = p.edges[keep_e]
+    used = np.zeros(len(p.nodes), bool)
+    used[e.ravel()] = True
+    new = -np.ones(len(p.nodes), np.int64)
+    new[used] = np.arange(used.sum())
+    return PDN(p.net, p.nodes[used], new[e], p.g[keep_e], p.kind[keep_e], p.length[keep_e], p.width[keep_e],
+               p.inj[used], p.src[used])
 
 
 def incidence(p: PDN):

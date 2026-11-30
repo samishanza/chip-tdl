@@ -40,7 +40,10 @@ def _def_vias(def_path):
     return {k: np.array(v) for k, v in out.items()}
 
 
-def restore(net: P.Net, def_vias) -> tuple[P.Net, dict]:
+def restore(net: P.Net, def_vias, iterms: bool = False) -> tuple[P.Net, dict]:
+    """Move PSM's snapped vias back to their DEF positions. iterms=True (diagnostic, amendment log 2026-11-29,
+    Amendment 9) also moves each cell-pin link (ITermNode -> met1, 1 mOhm) whose met1 end PSM snapped to a nearby
+    node back to the met1 rail point at the pin position (the ITermNode's own x, y)."""
     names = list(net.names)
     layer, xs, ys = list(net.layer), list(net.x_um), list(net.y_um)
     ru, rv, oh = list(net.r_u), list(net.r_v), list(net.ohm)
@@ -116,6 +119,31 @@ def restore(net: P.Net, def_vias) -> tuple[P.Net, dict]:
             moved = True
             dist.append(abs(xs[end] - tx) + abs(ys[end] - ty))
         st["moved" if moved else "already_at_def"] += 1
+    if iterms:
+        idist = []
+        is_it = lambda i: i < len(net.iterm) and bool(net.iterm[i])  # restored nodes are never ITerm nodes
+        for k in range(len(net.ohm)):
+            a, b = ru[k], rv[k]
+            if is_it(a) == is_it(b):
+                continue
+            it, m1 = (a, b) if is_it(a) else (b, a)
+            if layer[m1] != "met1":
+                continue
+            if round(xs[m1] * 1000) == round(xs[it] * 1000) and round(ys[m1] * 1000) == round(ys[it] * 1000):
+                st["iterm_already_at_pin"] += 1
+                continue
+            n_ = node_at("met1", xs[it], ys[it])
+            if n_ is None:
+                st["iterm_no_rail_at_pin"] += 1
+                continue
+            idist.append(abs(xs[m1] - xs[it]) + abs(ys[m1] - ys[it]))
+            if ru[k] == m1:
+                ru[k] = n_
+            else:
+                rv[k] = n_
+            st["iterm_moved"] += 1
+        st["iterm_move_um_median"] = float(np.median(idist)) if idist else 0.0
+        st["iterm_move_um_max"] = float(np.max(idist)) if idist else 0.0
     a = np.asarray
     out = P.Net(names, a(layer), a(xs), a(ys), np.r_[net.iterm, np.zeros(len(names) - len(net.names), bool)],
                 a(ru, np.int64), a(rv, np.int64), a(oh, float), net.sink_node, net.sink_amps, net.sink_term,
@@ -137,7 +165,7 @@ def worst(net: P.Net, drop_sinks=None):
     return float(net.src_volts.max() - v.min())
 
 
-def validate(run_dir, label_npz, sources="BUMPS", macro_insts=()) -> dict:
+def validate(run_dir, label_npz, sources="BUMPS", macro_insts=(), iterms=False) -> dict:
     run_dir = Path(run_dir)
     d = run_dir / "die_pg" / sources
     def_path = next(run_dir.glob("orfs/results/*/*/base/6_final.def*"))
@@ -146,7 +174,7 @@ def validate(run_dir, label_npz, sources="BUMPS", macro_insts=()) -> dict:
     lab = float(z["drop"].max())
     macro = np.array([t.split("/")[0] in set(macro_insts) for t in net.sink_term], bool)
     raw = worst(net)
-    rnet, st = restore(net, _def_vias(def_path))
+    rnet, st = restore(net, _def_vias(def_path), iterms)
     res_ = worst(rnet)
     out = {"run": run_dir.name, "label_worst_uV": 1e6 * lab, "psm_raw_worst_uV": 1e6 * raw,
            "psm_restored_worst_uV": 1e6 * res_, "ratio_raw": lab / raw, "ratio_restored": lab / res_,

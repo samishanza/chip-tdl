@@ -153,3 +153,46 @@ support.
 
 **Cost.** FarmShare only, no GitHub Actions. This assumes FarmShare's terms allow this research use, as for Die
 Studio's flow runs.
+
+## Addendum 2026-11-29: cim16x4 macro-current sensitivity (pre-registered; reported, never gating)
+
+Written and committed before cim16x4's PSM export exists and before any cim16x4 label with macro current is
+built. The confirmatory analysis above, C5 included, stands as pre-registered and is not re-judged by this analysis.
+
+**Why.** The cim16x4 labels omitted the CIM macro's current: 0.111 of 0.355 mA, or 31% (amendment log, Amendment 8).
+Amendment 9 adds the macro's met4 power pin to the label grid and draws the macro current there.
+
+**Labels.** cim16x4 is rebuilt under Amendment 9 (`pdn.build(..., macro_pins=True)`) into a separate directory,
+`data/v2/sens_cim16x4/`. Nothing in `data/pdn` or `data/v2` is overwritten. The complex (k = 0) is built with the
+same code and face rule (`pdn_complex.faces`, same macro footprints) and the strap base with `pdn_base`.
+- Checks, reported: the complex's β₁ with and without the pin pieces must be equal (the pin splits faces over the
+  macro, which stay filled because the CIM obstructs only met1–met3). Also reported: KCL residual, worst-drop change and
+  current total.
+- **Validation first.** The rebuilt label is checked against cim16x4's PSM export with the 1% gate (reference in force
+  when the export arrives). If it fails, the sensitivity is still computed and labelled "label failed validation".
+
+**Models.** The saved Option B models, unchanged: cell, node_pe, cell_scr (10 seeds each,
+`data/v2/optB/models`), and the fixed strap_base. No retraining.
+
+**Metrics.** As in C5: branch-current MAE (% of the label's max |I|) and top-10% |I| branch F1, k = 0. They are scored
+in two scopes:
+- (a) **all branches, primary**: includes the pin pieces, so max |I| is the new label's.
+- (b) **grid branches only**: pin pieces excluded, normalised by the grid's max |I|.
+
+**Statistics.** The C5 rules, unchanged: paired one-sided exact sign-flip p over 10 seeds; one-sided 95% bound from a
+bootstrap of seeds then 20 µm blocks, 2,000 draws; minimum effects −0.15 pp (MAE) and +0.02 (F1). Reported per
+metric and scope:
+- cell − node_pe (the C5 comparison);
+- cell − cell_scr;
+- cell − strap_base;
+- each model's absolute MAE and F1, beside the original cim16x4 numbers.
+
+**Reading, fixed now.**
+- If cell − node_pe on cim16x4 meets all three C5 criteria in scope (a), C5's cim16x4 part is robust to the omitted
+  current.
+- If it does not, this is reported as "C5 on cim16x4 depends on the omitted macro current". C5's verdict is not
+  revised without a new amendment.
+- Scope (b) separates the label change from the new branch type, which no model saw in training.
+
+**Code** (`scripts/v2_sens_cim16x4.py`) is written and tested before the export is scored. No score is computed before
+the export has been validated.
