@@ -4,7 +4,8 @@ only the result JSONs and prediction files the experiments already produced. Not
     .venv/bin/python -m chiptdl.web_export            # writes web/public/data/
 
 Outputs (gitignored, rebuilt on demand):
-  summary.json         hypotheses, Track A intervals, Track P intervals, PCG curves, PDN label agreement
+  summary.json         the freeze summary page (docs/research/2026-11-30-summary.md, parsed verbatim into blocks for the
+                       Findings view), hypotheses, Track A intervals, Track P intervals, PCG curves, PDN label agreement
   pdn/index.json       one entry per exported PDN item (run, k, design, set, sizes, scale)
   pdn/<run>_k<k>.bin   uint16 little-endian columns: x, y (on the item's bbox), layer, truth drop, then one column per
                        model (seed 0). Drops are quantised on [0, CLIP x worst true drop]; values above clip saturate.
@@ -148,10 +149,63 @@ def export_pdn():
     return items
 
 
+SUMMARY_MD = ROOT / "docs/research/2026-11-30-summary.md"
+
+
+def _summary_page(path=SUMMARY_MD):
+    """The summary note as blocks, text unchanged, so the site shows exactly what the note says. Supports the subset the
+    note uses: # / ## headings, paragraphs, - and 1. lists (continuation lines joined), and pipe tables."""
+    blocks, para = [], []
+    lines = path.read_text().splitlines()
+
+    def flush():
+        if para:
+            blocks.append({"t": "p", "text": " ".join(para)})
+            para.clear()
+
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if not ln.strip():
+            flush()
+        elif ln.startswith("#"):
+            flush()
+            lvl = len(ln) - len(ln.lstrip("#"))
+            blocks.append({"t": f"h{lvl}", "text": ln[lvl:].strip()})
+        elif ln.startswith("|"):
+            flush()
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(set(c) <= set("-: ") for c in cells):
+                    rows.append(cells)
+                i += 1
+            blocks.append({"t": "table", "head": rows[0], "rows": rows[1:]})
+            continue
+        elif ln.startswith("- ") or (ln[:1].isdigit() and ". " in ln[:4]):
+            flush()
+            kind = "ul" if ln.startswith("- ") else "ol"
+            items = []
+            while i < len(lines) and lines[i].strip():
+                l2 = lines[i]
+                if l2.startswith("- ") or (l2[:1].isdigit() and ". " in l2[:4]):
+                    items.append(l2.split(" ", 1)[1].strip())
+                else:
+                    items[-1] += " " + l2.strip()
+                i += 1
+            blocks.append({"t": kind, "items": items})
+            continue
+        else:
+            para.append(ln.strip())
+        i += 1
+    flush()
+    return {"source": str(path.relative_to(ROOT)), "blocks": blocks}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     cip = _load("data/ci_p_main.json")
-    summary = {"hypotheses": HYPOTHESES, "track_a": _track_a(),
+    summary = {"page": _summary_page(), "hypotheses": HYPOTHESES, "track_a": _track_a(),
                "track_p": {"draws": cip["draws"], "sets": cip["sets"], "P-H2": cip["P-H2"]},
                "track_p2": _p2(), "pcg": _pcg(), "labels": _labels()}
     (OUT / "summary.json").write_text(json.dumps(summary))

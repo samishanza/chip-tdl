@@ -10,7 +10,7 @@ number) and needs no backend.
 
 ## Views
 
-- **Findings**: every pre-registered hypothesis, its status and its evidence.
+- **Findings**: the freeze summary, `docs/research/2026-11-30-summary.md`, rendered verbatim (every hypothesis, key numbers, limitations, pending items).
 - **PDN Explorer**: the exact IR-drop solve next to each model's prediction or error, node by node, for every
   held-out layout and cutout level.
 - **Track P**: P-H1 interval plots, model scores, P-H2 gap by holes, and P-H3 error-vs-time against PCG.

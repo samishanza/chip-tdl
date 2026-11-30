@@ -3,7 +3,12 @@ export interface Hypothesis { id: string; track: string; status: Status; note: s
 export type CI = [number, number, number];
 export type Gap = [number, number, number, string];
 export interface SetResult { unit: string; units: number; models: Record<string, Record<string, CI>>; gaps: Record<string, Record<string, Gap>> }
+export type PageBlock =
+  | { t: "h1" | "h2" | "h3" | "p"; text: string }
+  | { t: "ul" | "ol"; items: string[] }
+  | { t: "table"; head: string[]; rows: string[][] };
 export interface Summary {
+  page: { source: string; blocks: PageBlock[] };
   hypotheses: Hypothesis[];
   track_a: Record<string, { draws: number; sets: Record<string, SetResult> }>;
   track_p: { draws: number; sets: Record<string, SetResult>; "P-H2": Record<string, Record<string, { gap_by_k: number[]; spearman: number; k4_minus_k0: CI }>> };
