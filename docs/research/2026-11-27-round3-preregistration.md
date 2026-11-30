@@ -433,3 +433,51 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   intervals over plain logic gives b1 = 0 in all 22 connected candidates. That follows from the rule: without a strap
   on the far side, the removal opens the cycles instead of enclosing a hole. Its proposed arm (b), rectangles that
   remove the met1–met3 rails and straps inside them, gives holes under Amendment 6.
+- 2026-11-29 — **The v1 +13% worst-drop mismatch: cause found; the "cause open" entry above is closed.** PSM does not
+  put a node at each via. It attaches the via to an existing nearby node, about 0.9–2.7 µm away. With the vias
+  moved back to their DEF positions, the ratio is 0.994 (dr_k4_p1) and 1.002 (dr_k0_p0). Reference:
+  `~/die-studio/docs/solutions/2026-11-29-psm-via-snapping.md`. Sources, resistances, current attachment and macro
+  current were each ruled out there. No label was changed.
+- 2026-11-29 — **Amendment 8: one label definition for all data; validation against PSM with vias restored; macro
+  currents.**
+  - **One label definition** for P2, the v2 replication, Die Studio's macro-dose v2 and the strap-removal set:
+    chip-tdl's own extraction of the DEF power grid, with every via at its DEF position (`chiptdl.pdn.build`), solved
+    exactly. **Sources** are the nodes OpenROAD's export holds at VDD: every met5 VDD node for runs without a bump
+    file, and the bump nodes (the export's V lines) for bump runs. Nothing is trained or tested on PSM's snapped
+    network. The export is used only for sources and validation.
+    - Check (Tested): in all 571 existing labels the sources are exactly the met5 nodes, so the existing no-bump
+      labels already follow this source rule.
+    - For bump runs, a bump node is matched to the chip-tdl met5 node at the same point, or the met5 wire through it
+      is split. This is not yet implemented, since no bump-run DEF has arrived.
+  - **Validation.** Reference: PSM's exported network with each via moved back to its DEF position, solved exactly
+    (`chiptdl/pdn_validate.py`). It is written independently of Die Studio's restore and takes each via's position
+    from the DEF. **Gate: label worst drop within 1% of the restored PSM worst drop.** The raw ratio (label / PSM as
+    exported) is recorded for every run as a reported limitation of PSM, not a gate. A run that fails the gate is
+    listed and excluded from new analyses, not refit.
+  - **First result, the 12 v1 macro-dose labels** (Tested: `PYTHONPATH=. .venv/bin/python
+    scripts/validate_v1_restored.py`, output in `data/validate_v1_restored.json`). The raw ratio is 0.965–1.131.
+    Restored, it is 0.982–1.011, and **9 of 12 pass**. The 3 that fail are dr_k1_p1 (0.9825), dr_k2_p1 (0.9820) and
+    dr_k4_p0 (1.0114). This restore agrees with Die Studio's on the two runs both report (dr_k4_p1 0.9939 vs 0.994;
+    dr_k0_p0 0.9982 vs 1.002). Die Studio's untested candidate for the remainder is current attachment: chip-tdl
+    draws each cell's current at its centre on the rail, PSM at the pin.
+    - These runs were used in P2-H3, which was evaluated before this gate existed; its result is not revised. The
+      exclusion applies from now on.
+    - The 549 GitHub runs (P2 and the v2 replication) have no PSM export, so they cannot be validated this way until
+      Die Studio exports them. Their only check is the raw P2-era comparison (worst-drop ratio median 1.015).
+  - **Macro currents.** From now on every label includes the current of every hard macro (CIM and SRAM), as PSM does.
+    **Existing labels omitted it** (`pdn.build` skips CLASS BLOCK instances; Tested: `PYTHONPATH=. .venv/bin/python
+    scripts/macro_current_audit.py`, output in `data/macro_current_audit.json`):
+    - cim16x4 (P2 and v2 test design, used in C5): 0.111 mA of 0.355 mA omitted (31%);
+    - dr_k1: 6%; dr_k2: 10–11%; dr_k4: 18–19% of total current;
+    - every other label has no hard macro and is unaffected.
+    - **Effect, measured on PSM's restored network with vs without the macro sinks (9 macro-dose runs):** worst drop
+      unchanged. Current MAE 0.013% (k = 1) to 0.066% (k = 4) of max |I|, and top-10% branch F1 0.980–0.996. The
+      macro current runs up the macro's own met4 pin to the met5 sources, so other branches barely change. That pin
+      piece, however, becomes the largest current in the grid. For scale, the models' errors are about 0.4–0.6% MAE.
+      cim16x4 has no export, so its effect is not measured; its share (31%) is larger.
+    - Past labels are not changed. Correcting them, and re-scoring any result, needs its own amendment.
+  - **Open, needed before any label with macro current is built:** PSM models the macro's VPWR pin (a met4 rectangle,
+    for CIM 1.6 × 139.4 µm) as a met4 wire joining the vias above it, and draws the macro current at the pin's centre.
+    chip-tdl's DEF extraction has no pin wire: the vias over the macro land on isolated met4 nodes. Whether the pin
+    shape joins the label grid, and whether β₁ (Amendment 5) is computed with or without it, is a decision still to
+    be made and recorded here.
