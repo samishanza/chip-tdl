@@ -553,3 +553,19 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
   - **Effect on labels, P2 included: none.** The labels already draw current at the pin position (all 439 cells'
     pins are centred), so no label changes. Only the reference changes. P2 verdicts are not revised. The three runs
     stay excluded.
+- 2026-11-30 — **Amendment 10 adopted** (the author, 2026-11-30), as proposed above, for future data only.
+  - From now on, the validation reference is PSM's exported network with vias **and** cell-pin links (ITermNode → met1)
+    moved back to their true positions (`pdn_validate.validate(..., iterms=True)`), solved exactly. Gate: label worst
+    drop within 1% of that reference. The raw ratio is still recorded.
+  - No label changes and no P2 or v2 verdict changes. The three runs that failed under Amendment 8 (dr_k1_p1,
+    dr_k2_p1, dr_k4_p0) stay excluded.
+  - **Known limitation:** about 3,000–3,900 pin links per run cannot be moved back, because no met1 rail piece runs
+    through the pin position (they sit 0.31 µm off the rail centre line). They stay where PSM put them. On dr_k1_p1
+    they carry 16 sinks and about 0.8% of the current.
+- 2026-11-30 — **Amendment 11: the GitHub-sample rule** (replaces "the sample fails if any sampled run fails" in
+  Amendment 9). Committed before any GitHub-run export exists.
+  - The 30-run sample (`docs/research/2026-11-29-github-export-sample.json`) is validated under Amendment 10's
+    reference. **The sample passes if at least 28 of 30 runs pass the 1% gate and none of cim16x4, ws8x8, ws16x16 or
+    array4x4 fails.** Otherwise all 549 GitHub runs are exported and validated.
+  - Either way, every failing run is listed and excluded from new analyses. No P2 or v2 verdict is revised without
+    its own amendment.
