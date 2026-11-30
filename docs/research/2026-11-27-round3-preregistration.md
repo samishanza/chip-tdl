@@ -397,3 +397,39 @@ installed; safe cache clean-up would free only ~5 GB (most of the disk is /Appli
     other base, paired by seed. Ten seeds; the exact paired sign-flip p and a bootstrap interval are reported. These
     are descriptive, because the analysis is exploratory.
   - The arm's comparison with the plain P2 model is still reported, but the arm − control difference is the reading.
+- 2026-11-29 — **Network reader for PSM's export written and checked on Die Studio's sample (Tested).**
+  `chiptdl/pg_export.py` reads `pg_VDD.sp(.gz)` (format: `~/die-studio/docs/formats/pdn-export.md`), solves it exactly
+  with the V-line sources held at their voltage, and applies the pass check kept from Amendment 6: exact worst drop
+  within 1% of PSM's. PSM's worst drop is taken from its per-terminal voltages (`inst_voltage`), which carry more
+  digits than the printed report. It is written independently of Die Studio's reader, so each checks the other.
+  On the sample (`dv2c_q4_k0`, 10 ns; `.venv/bin/python -m chiptdl.pg_export <sample dir> --psm-printed 0.0218`):
+  - counts match Die Studio's `meta.json`: 270,227 nodes, 274,801 resistors, 23,541 sinks (12 negative, kept), and
+    12 sources, all at 1.8 V;
+  - exact worst drop 21.783 mV; PSM from terminals 21.783 mV (relative difference 1.3e-5); PSM printed 21.8 mV
+    (7.7e-4). **Pass.** KCL residual 5.5e-10 relative;
+  - all 186,675 terminal points match PSM's per-terminal voltages within 1.2 µV (PSM writes 6 decimals);
+  - the node voltages agree with Die Studio's `node_voltage.npz` exactly (max difference 0 V).
+  - Two node names are `BPinNode_met5_*` (the VDD block pins, one resistor each). They are not in the format doc and
+    are read as grid nodes.
+  - **The export is not a planar drawing of the grid.** PSM places via-stack nodes up to 1.7 µm (met1–met2) and 5 µm
+    (met4–met5) from the crossing, so the projected edges cross, and the face rule fails on it (planar_gap 210).
+    β₁ is therefore computed from the DEF, as Amendment 5 already specifies (`chiptdl.beta1 --def`). The export gives
+    the labels. A test records this (`tests/test_pg_export.py`).
+  - Open, needed before v2 training: mapping export node voltages and branch currents onto the DEF-derived grid's
+    nodes and edges. Not done; nothing is trained on export labels yet.
+- 2026-11-29 — **Source models, corrected from Die Studio's measurement.** The earlier entry's "PSM default BUMPS, 140 µm
+  pitch" was wrong for the runs chip-tdl has:
+  - v1 macro-dose and strap-removal runs had no bump file. PSM held **every met5 VDD node** at VDD (1,026 source
+    nodes on `dr_k0_p0`, at the 27.2 µm met5 pitch).
+  - Macro-dose v2 runs use 280 µm VDD bumps (`-vsrc`), which PSM attaches as 12 source nodes on the two met5 stripes
+    in the sample. On that grid the two models differ: worst drop 21.78 vs 18.66 mV at k = 0 (Die Studio's numbers).
+  - Die Studio will re-run IR analysis on the strap-removal runs with the bump file, so both label sets of Amendment 7
+    will exist.
+- 2026-11-29 — **The v1 +13% worst-drop mismatch: cause open.** Since the v1 runs had no bump file, bump spacing does
+  not explain it. Die Studio is comparing node by node. One untested candidate: chip-tdl holds the nodes of the VDD
+  pin shapes (DEF PINS) at VDD, while PSM held every met5 VDD node. No label is changed.
+- 2026-11-29 — **Die Studio's D3 question is answered by Amendment 6** (blockage rectangles that interrupt met1–met3
+  rails count as holes). For the record, Die Studio reports that on the 2-stripe v2 grid, removing met4 strap
+  intervals over plain logic gives b1 = 0 in all 22 connected candidates. That follows from the rule: without a strap
+  on the far side, the removal opens the cycles instead of enclosing a hole. Its proposed arm (b), rectangles that
+  remove the met1–met3 rails and straps inside them, gives holes under Amendment 6.
